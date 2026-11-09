@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Avash | Computational Physics Portfolio</title>
+  <meta name="description" content="Portfolio for PHYS 7321 Computational Physics, Fall 2026, Northeastern University.">
+  <link rel="stylesheet" href="style.css">
+
+  <!-- MathJax so you can write LaTeX like $m\ddot{x} = -kx$ anywhere on the page -->
+  <script>
+    window.MathJax = { tex: { inlineMath: [['$', '$'], ['\\(', '\\)']] } };
+  </script>
+  <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js"></script>
+</head>
+<body>
+
+  <header class="site-header">
+    <nav class="nav">
+      <a class="brand" href="#top">Avash</a>
+      <ul>
+        <li><a href="#about">About</a></li>
+        <li><a href="#projects">Projects</a></li>
+        <li><a href="#contact">Links</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <main id="top">
+
+    <!-- HERO -->
+    <section class="hero">
+      <p class="eyebrow">PHYS 7321 &middot; Computational Physics &middot; Fall 2026</p>
+      <h1>Computational Physics Portfolio</h1>
+      <p class="lead">
+        Three projects grown from in-class agentic sessions, each pushed further with
+        simulation, analysis, and verification.
+      </p>
+      <p class="hero-links">
+        <a class="btn" href="#projects">See the projects</a>
+        <a class="btn btn-ghost" href="https://github.com/AvashSub/COMP2026">Course repo on GitHub</a>
+      </p>
+    </section>
+
+    <!-- ABOUT -->
+    <section id="about" class="section">
+      <h2>About</h2>
+      <p>
+        I'm Avash, an MS student in Applied Physics and Engineering at Northeastern University
+        (Microsystems, Materials, and Devices), graduating May 2027. My background is in
+        physics and device fabrication, including superconducting qubit work, and this course is
+        where I'm building the computational side of that toolkit.
+      </p>
+      <p>
+        <!-- TODO: Optionally add 1-2 sentences on what you wanted to get out of this course. -->
+      </p>
+    </section>
+
+    <!-- PROJECTS -->
+    <section id="projects" class="section">
+      <h2>Projects</h2>
+      <p class="section-note">
+        Each project lists what was built, how I checked the results, and where things stand.
+      </p>
+
+      <div class="grid">
+
+        <!-- PROJECT 1 -->
+        <article class="card" id="project-1">
+          <div class="card-top">
+            <span class="tag tag-wip">In progress</span>
+            <span class="tag">Seed: [TODO: Friday session + date]</span>
+          </div>
+          <h3>2D Coupled Harmonic Oscillators</h3>
+          <p class="summary">
+            <!-- TODO: One or two sentences: what system, what you simulate, what you want to learn. -->
+            Simulation of two-dimensional coupled harmonic oscillators, exploring how coupling
+            shapes the motion of the system.
+          </p>
+
+          <div class="figure placeholder">
+            <!-- TODO: Replace this block with a real plot or animation:
+                 <img src="assets/oscillator-modes.png" alt="Normal-mode motion of the coupled system">
+                 or an animated GIF. Delete the "placeholder" class once you add it. -->
+            <span>Figure goes here: trajectories, normal modes, or energy exchange</span>
+          </div>
+
+          <dl class="facts">
+            <dt>Physics</dt>
+            <dd>
+              <!-- TODO: Fill in your equations. Example format: -->
+              $m\,\ddot{\mathbf{r}}_i = -k\,(\mathbf{r}_i - \mathbf{r}_i^{0}) + \text{coupling terms}$
+            </dd>
+
+            <dt>Method</dt>
+            <dd>[TODO: integrator used (e.g., velocity Verlet, RK4), time step, language/libraries]</dd>
+
+            <dt>Verification</dt>
+            <dd>[TODO: how you know it's right (e.g., energy conservation, comparison to analytic normal-mode frequencies, convergence in dt)]</dd>
+
+            <dt>Status</dt>
+            <dd>[TODO: what works now, what's still open, and next steps]</dd>
+          </dl>
+
+          <p class="card-links">
+            <a href="https://github.com/AvashSub/COMP2026">Code</a>
+            <!-- TODO: Point these at the exact notebook/folder once you know the path, e.g.
+                 https://github.com/AvashSub/COMP2026/blob/main/notebooks/your-notebook.ipynb -->
+            <!-- <a href="...">Notebook</a> -->
+            <!-- <a href="...">Write-up (PDF)</a> -->
+          </p>
+        </article>
+
+        <!-- PROJECT 2 -->
+        <article class="card card-empty" id="project-2">
+          <div class="card-top">
+            <span class="tag">Not yet chosen</span>
+          </div>
+          <h3>Project 2</h3>
+          <p class="summary">Title and summary to come.</p>
+          <p class="card-links"><!-- Copy the structure of Project 1 when you pick this one. --></p>
+        </article>
+
+        <!-- PROJECT 3 -->
+        <article class="card card-empty" id="project-3">
+          <div class="card-top">
+            <span class="tag">Not yet chosen</span>
+          </div>
+          <h3>Project 3</h3>
+          <p class="summary">Title and summary to come.</p>
+          <p class="card-links"><!-- Or a research project with an advisor, if you go that route. --></p>
+        </article>
+
+      </div>
+    </section>
+
+    <!-- LINKS -->
+    <section id="contact" class="section">
+      <h2>Links</h2>
+      <ul class="link-list">
+        <li><a href="https://github.com/AvashSub">GitHub profile</a></li>
+        <li><a href="https://github.com/AvashSub/COMP2026">COMP2026 course repository</a></li>
+        <!-- <li><a href="mailto:you@northeastern.edu">Email</a></li> -->
+        <!-- <li><a href="https://www.linkedin.com/in/your-handle">LinkedIn</a></li> -->
+      </ul>
+    </section>
+
+  </main>
+
+  <footer class="site-footer">
+    <p>PHYS 7321 Computational Physics, Fall 2026 &middot; Northeastern University</p>
+  </footer>
+
+</body>
+</html>
