@@ -107,12 +107,7 @@ main { max-width: var(--max); margin: 0 auto; padding: 0 20px; }
   grid-template-columns: 1fr;
   margin-top: 24px;
 }
-@media (min-width: 820px) {
-  /* First project is the featured one; the other two sit side by side below it */
-  .grid { grid-template-columns: 1fr 1fr; }
-  .grid .card:first-child { grid-column: 1 / -1; }
-}
-
+.card h3 { margin: 0; }
 .card {
   background: var(--surface);
   border: 1px solid var(--border);
