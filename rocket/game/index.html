@@ -540,13 +540,14 @@ for (const ev of ["pointerup", "pointercancel", "pointerleave"]) $("proBtn").add
 function swapCam() { mainCam = mainCam === "chase" ? "onboard" : "chase"; $("camSwap").textContent = "View: " + mainCam; $("camBox").querySelector("b").textContent = mainCam === "chase" ? "ONBOARD" : "CHASE"; }
 function togglePause() { if (!running) return; paused = !paused; $("pauseBtn").textContent = paused ? "Resume" : "Pause"; }
 function updateKeys() {
+  const coarse = matchMedia("(pointer:coarse)").matches;
+  $("retroBtn").hidden = !(coarse && mode === "assist" && !L());
+  $("proBtn").hidden = !(coarse && mode === "assist" && L());
+  if (!$("keySteer")) return;            // touch layout: the key list has been replaced by touch help
   $("keySteer").textContent = mode !== "assist" ? "tilt the engine about the rocket's own x and y axes"
     : L() ? "← → pitch back / over toward the horizon, ↑ ↓ yaw (the setting holds)" : "lean the rocket (x and y on the radar)";
   $("keyRetro").style.display = mode === "assist" ? "" : "none";
   $("keyRetroTxt").textContent = L() ? "hold to point along your velocity (prograde)" : "hold to point against your motion";
-  const coarse = matchMedia("(pointer:coarse)").matches;
-  $("retroBtn").hidden = !(coarse && mode === "assist" && !L());
-  $("proBtn").hidden = !(coarse && mode === "assist" && L());
 }
 function setLabels() {
   const lab = L() ? ["Climb rate", "Ground speed", "Apogee", "Perigee", "Eccentricity", "Orbital speed reached"]
@@ -1037,12 +1038,35 @@ function hull(pts) {
   return lo.slice(0, -1).concat(up.slice(0, -1));
 }
 
+// fuel gauge on the flight view: same colours as the notebook movies
+function drawFuelGauge(ctx, W, H, s) {
+  const d = devicePixelRatio, frac = V.clip(s.mf / P.m_fuel0, 0, 1);
+  const bw = Math.min(260 * d, W * 0.34), bh = 14 * d, x = (W - bw) / 2, y = H - 30 * d;
+  const col = frac > 0.5 ? "#5ad17a" : frac > 0.2 ? "#ffb347" : "#ff5a5a";
+  ctx.save();
+  ctx.fillStyle = "#070912cc"; ctx.fillRect(x - 6 * d, y - 22 * d, bw + 12 * d, bh + 30 * d);
+  ctx.fillStyle = "#1b2030"; ctx.fillRect(x, y, bw, bh);
+  ctx.fillStyle = col; ctx.fillRect(x, y, bw * frac, bh);
+  const thrNow = s.alive ? s.thr || 0 : 0;
+  if (thrNow > 0.02 && frac > 0) { ctx.fillStyle = "#ffffff59"; const w = 0.03 * bw * thrNow; ctx.fillRect(x + bw * frac - w, y, w, bh); }
+  ctx.strokeStyle = "#0b0d17"; ctx.lineWidth = d;
+  for (const f of [0.25, 0.5, 0.75]) { ctx.beginPath(); ctx.moveTo(x + bw * f, y); ctx.lineTo(x + bw * f, y + bh); ctx.stroke(); }
+  ctx.strokeStyle = "#8a93a8"; ctx.strokeRect(x, y, bw, bh);
+  ctx.font = `600 ${11 * d}px ui-monospace, Menlo, monospace`; ctx.textBaseline = "bottom";
+  ctx.fillStyle = "#e0e0e0"; ctx.textAlign = "left"; ctx.fillText("FUEL", x, y - 4 * d);
+  ctx.fillStyle = col; ctx.textAlign = "right";
+  ctx.fillText(`${s.mf.toFixed(0)} kg · ${Math.round(100 * frac)}%`, x + bw, y - 4 * d);
+  if (frac <= 0) { ctx.fillStyle = "#ff5a5a"; ctx.textAlign = "center"; ctx.fillText("EMPTY: the engine cannot fire", W / 2, y - 18 * d); }
+  ctx.restore();
+}
+
 let camTick = 0;
 function draw(alpha, dt) {
   if (!player) return;
   const s = interp(prev, player, alpha), g = ghost;
   const [W, H] = fit(view);
   if (mainCam === "chase") drawChase(vctx, W, H, s, g, dt); else renderOnboard(vctx, W, H, s);
+  drawFuelGauge(vctx, W, H, s);
   const [pw, ph] = fit(pcv); drawPlanet(pctx, pw, ph, s, g);
   const [rw, rh] = fit(rcv); drawRadar(rctx, rw, rh, s, g);
   if (getComputedStyle($("camBox")).display !== "none" && (camTick++ % 2 === 0 || !running)) {
