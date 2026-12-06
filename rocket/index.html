@@ -33,6 +33,7 @@
           <p class="summary">
             A 3D rocket on a small toy planet, flown by neural networks trained with evolution strategies:
             one lands on a pad from 10 km up in space, the other launches from the same pad into a circular orbit.
+            Together with a third network that leaves orbit, they fly a full trip from one planet to another.
           </p>
 
           <div class="media-grid">
@@ -71,6 +72,48 @@
           <p class="card-links">
             <a class="btn" href="game/">Play: land or launch it yourself</a>
           </p>
+
+          <h2 class="chapter">Planet to planet</h2>
+          <p class="summary">
+            Next the planet orbits a star, and a twin planet orbits further out. The rocket launches from planet A,
+            leaves orbit, crosses to planet B and lands on its pad. Each skill was added one at a time: the launch network was
+            re-fitted for a bigger fuel tank (40 generations, against 520 to learn it from scratch), a new network learned to
+            leave orbit on the right escape path, and the landing network was re-fitted for arrivals from 40 km up at about 180 m/s.
+            A classical planner picks the date and makes two small course corrections. All 100 test missions, flown with the full
+            gravity of the star and both planets, landed on B's pad.
+          </p>
+
+          <figure class="video video-wide">
+            <video controls muted playsinline preload="metadata" poster="media/mission_poster.jpg">
+              <source src="media/mission_multicam.mp4" type="video/mp4">
+            </video>
+            <figcaption>The whole trip, about 4.4 hours compressed into a minute: the map follows the rocket from planet A's frame
+              to the star system to planet B's frame; the clock runs near real time for the burns.</figcaption>
+          </figure>
+
+          <details class="more">
+            <summary>Watch it learn the new skills</summary>
+            <div class="media-grid">
+              <figure class="video">
+                <video controls muted playsinline preload="none" poster="media/launch800_progression_poster.jpg">
+                  <source src="media/launch800_progression.mp4" type="video/mp4">
+                </video>
+                <figcaption>Launching a heavier rocket: the old network falls short, then is re-fitted in 50 generations.</figcaption>
+              </figure>
+              <figure class="video">
+                <video controls muted playsinline preload="none" poster="media/departure_progression_poster.jpg">
+                  <source src="media/departure_progression.mp4" type="video/mp4">
+                </video>
+                <figcaption>Leaving orbit, learned from scratch: from an 800 m/s miss at generation 0 to 0.1 m/s at generation 800.</figcaption>
+              </figure>
+              <figure class="video">
+                <video controls muted playsinline preload="none" poster="media/arrival_progression_poster.jpg">
+                  <source src="media/arrival_progression.mp4" type="video/mp4">
+                </video>
+                <figcaption>Arriving at planet B: the original landing network misses this start; the re-fitted one lands.</figcaption>
+              </figure>
+            </div>
+          </details>
         </section>
   </main>
 

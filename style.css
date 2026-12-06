@@ -204,3 +204,8 @@ a.card-link .go { color: var(--accent); font-weight: 600; }
 .hero-sub { padding: 24px 0 8px; }
 .nav ul a[aria-current="page"] { color: var(--text); font-weight: 600; }
 @media (max-width: 700px) { .nav { flex-wrap: wrap; gap: 6px; } .nav ul { flex-wrap: wrap; gap: 14px; } }
+
+/* ---------- Rocket page chapters ---------- */
+.chapter { margin-top: 48px; }
+.video-wide { margin: 18px 0 0; }
+.video-wide video { max-width: 900px; }
