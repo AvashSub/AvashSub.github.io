@@ -186,3 +186,21 @@ main { max-width: var(--max); margin: 0 auto; padding: 0 20px; }
   color: var(--muted);
   font-size: .9rem;
 }
+
+/* ---------- Home-page project link cards ---------- */
+a.card-link {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+  transition: border-color .15s, transform .15s;
+}
+a.card-link:hover, a.card-link:focus-visible { border-color: var(--accent); transform: translateY(-2px); }
+a.card-link .eyebrow { display: block; margin-bottom: 8px; }
+a.card-link .go { color: var(--accent); font-weight: 600; }
+@media (min-width: 900px) { .grid { grid-template-columns: repeat(3, 1fr); } }
+
+/* ---------- Project pages ---------- */
+.crumb { margin: 28px 0 0; font-size: .95rem; }
+.hero-sub { padding: 24px 0 8px; }
+.nav ul a[aria-current="page"] { color: var(--text); font-weight: 600; }
+@media (max-width: 700px) { .nav { flex-wrap: wrap; gap: 6px; } .nav ul { flex-wrap: wrap; gap: 14px; } }

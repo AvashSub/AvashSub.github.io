@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reinforcement Learning Rocket Lander | Avash</title>
+  <meta name="description" content="Portfolio project: neural-network rocket that lands on and launches into orbit around a toy planet.">
+  <link rel="stylesheet" href="../style.css">
+  <script>
+    window.MathJax = { tex: { inlineMath: [['$', '$'], ['\\(', '\\)']] } };
+  </script>
+  <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js"></script>
+</head>
+<body>
+
+  <header class="site-header">
+    <nav class="nav">
+      <a class="brand" href="../">Avash</a>
+      <ul>
+        <li><a href="../">Home</a></li>
+        <li><a href="../coupled-oscillators/">2D Coupled Oscillators</a></li><li><a href="../rocket/" aria-current="page">RL Rocket Lander</a></li><li><a href="../pn-junction/">Doping from C-V</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <main>
+    <p class="crumb"><a href="../#projects">&larr; All projects</a></p>
+    <section class="hero hero-sub">
+      <p class="eyebrow">Project 2</p>
+      <h1>Reinforcement Learning Rocket Lander</h1>
+    </section>
+    <section class="section">
+          <p class="summary">
+            A 3D rocket on a small toy planet, flown by neural networks trained with evolution strategies:
+            one lands on a pad from 10 km up in space, the other launches from the same pad into a circular orbit.
+          </p>
+
+          <div class="media-grid">
+            <figure class="video">
+              <video controls muted loop playsinline preload="metadata" poster="media/landing_poster.jpg">
+                <source src="media/landing_multicam.mp4" type="video/mp4">
+              </video>
+              <figcaption>Landing: from space, nose-first, to the pad.</figcaption>
+            </figure>
+            <figure class="video">
+              <video controls muted loop playsinline preload="metadata" poster="media/orbit_poster.jpg">
+                <source src="media/orbit_multicam.mp4" type="video/mp4">
+              </video>
+              <figcaption>Launch: from the pad to a stable 3 km orbit, then one revolution with the engine off.</figcaption>
+            </figure>
+          </div>
+
+          <details class="more">
+            <summary>Watch them learn: training progression</summary>
+            <div class="media-grid">
+              <figure class="video">
+                <video controls muted playsinline preload="none" poster="media/landing_progression_poster.jpg">
+                  <source src="media/landing_progression.mp4" type="video/mp4">
+                </video>
+                <figcaption>Landing, from the untrained network to generation 1000.</figcaption>
+              </figure>
+              <figure class="video">
+                <video controls muted playsinline preload="none" poster="media/orbit_progression_poster.jpg">
+                  <source src="media/orbit_progression.mp4" type="video/mp4">
+                </video>
+                <figcaption>Launch, from the untrained network to generation 1450.</figcaption>
+              </figure>
+            </div>
+          </details>
+
+          <p class="card-links">
+            <a class="btn" href="game/">Play: land or launch it yourself</a>
+          </p>
+        </section>
+  </main>
+
+  <footer class="site-footer">
+    <p>PHYS 7321 Computational Physics, Fall 2026 &middot; Northeastern University</p>
+  </footer>
+
+</body>
+</html>
