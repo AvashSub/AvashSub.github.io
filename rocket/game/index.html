@@ -1,0 +1,1110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rocket Lander and Launcher</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a mission console, calm and precise, with the danger in the numbers.
+   IDEA: the flight deck of a landing booster; you fly the same simulator the RL agent learned on.
+   PICTURE: the live chase camera over a curved toy planet, with insets for the planet, a radar and the onboard camera.
+   COLOUR and TYPE: deep space #0b0d17, planet rust #b5764a, plume orange #ff8a2a, telemetry cyan #5fc4ff; Chakra Petch for readouts, Inter for text.
+   LAYOUT: game first under a modest title; instruments beside it on wide screens, below it on phones; briefing and results as overlays. */
+:root{color-scheme:dark;--bg:#0b0d17;--panel:#121627;--line:#262c45;--ink:#e6e8f0;--dim:#9aa1b8;--rust:#b5764a;--fire:#ff8a2a;--cyan:#5fc4ff;--good:#6ee787;--bad:#ff5a5a;--warn:#ffc04d}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+button,select{font:inherit;color:inherit}
+.num{font-family:"Chakra Petch",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:space-between;padding:14px max(2vw,12px) 10px}
+.top h1{margin:0;font:700 26px/1.05 "Chakra Petch",sans-serif;letter-spacing:.01em}
+.top h1 small{display:block;font:500 13px/1.4 Inter,sans-serif;color:var(--dim);margin-top:4px}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel)}
+.seg button{border:0;background:none;padding:0 12px;min-height:40px;cursor:pointer;color:var(--dim);font-size:14px}
+.seg button[aria-pressed=true]{background:#1e2540;color:var(--ink)}
+.btn{border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:0 14px;min-height:40px;cursor:pointer;font-size:14px}
+.btn:hover,.seg button:hover{color:#fff}
+.seg button{white-space:nowrap}
+@media (max-width:600px){.top .sub{display:none}.ctl{width:100%}#diff{width:100%}#diff button{flex:1}}
+.btn.go{background:var(--fire);border-color:var(--fire);color:#1a0d00;font-weight:600}
+:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+</style>
+<header class="top">
+  <h1>Rocket Lander &amp; Launcher<small>Fly the same simulator the RL agents learned on, then race their trained networks.</small></h1>
+  <div class="ctl">
+    <div class="seg" role="group" aria-label="Mission" id="mission">
+      <button data-x="land" aria-pressed="true">Land</button>
+      <button data-x="launch" aria-pressed="false">Launch to orbit</button>
+    </div>
+    <div class="seg" role="group" aria-label="Difficulty" id="diff">
+      <button data-d="0" aria-pressed="false">Hop<span class="sub"> · 1 km</span></button>
+      <button data-d="0.5" aria-pressed="false">Descent<span class="sub"> · 5 km</span></button>
+      <button data-d="1" aria-pressed="true">Full mission<span class="sub"> · 10 km</span></button>
+    </div>
+    <div class="seg" role="group" aria-label="Steering" id="mode">
+      <button data-m="assist" aria-pressed="true" title="You point the rocket; an autopilot works the gimbal">Assisted</button>
+      <button data-m="raw" aria-pressed="false" title="Exactly the agent's controls: throttle and two gimbal angles">Raw gimbal</button>
+    </div>
+    <button class="btn" id="ghostBtn" aria-pressed="true">AI ghost: on</button>
+    <button class="btn" id="newBtn">New start</button>
+  </div>
+</header>
+
+<style>
+.game{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:12px;padding:0 max(2vw,12px)}
+.stage{position:relative;height:min(74vh,720px);min-height:420px;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#05060c;touch-action:none}
+.stage>canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.inset{position:absolute;border:1px solid #2b3352;border-radius:10px;background:#070912e6;overflow:hidden}
+.inset canvas{display:block;width:100%;height:100%}
+.inset b{position:absolute;left:8px;top:5px;font:600 11px/1 "Chakra Petch",sans-serif;color:var(--dim);letter-spacing:.03em;pointer-events:none}
+#planetBox{left:10px;top:10px;width:150px;height:150px}
+#radarBox{right:10px;top:10px;width:170px;height:170px}
+#camBox{right:10px;top:190px;width:240px;height:180px}
+.cams{position:absolute;left:10px;right:10px;bottom:10px;display:flex;flex-wrap:wrap;gap:6px;pointer-events:none}.cams>*{pointer-events:auto}
+.cams .btn{min-height:36px;font-size:13px;background:#0d1020cc}
+.warp{margin-left:auto;cursor:pointer;min-height:36px;font:600 13px "Chakra Petch",sans-serif;color:var(--dim);background:#0d1020cc;border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+.hint{position:absolute;left:50%;top:14px;transform:translateX(-50%);max-width:min(560px,70%);text-align:center;font-size:14px;background:#151a30ee;border:1px solid #3a4470;border-radius:10px;padding:8px 12px;opacity:0;transition:opacity .3s;pointer-events:none}
+.hint.on{opacity:1}
+.stop{position:absolute;left:50%;bottom:58px;transform:translateX(-50%);font:700 22px "Chakra Petch",sans-serif;color:var(--bad);text-shadow:0 0 12px #000;display:none}
+@media (max-width:900px){.game{grid-template-columns:minmax(0,1fr)}#camBox{display:none}}
+@media (max-width:600px){.hint{top:auto;bottom:104px;max-width:88%;font-size:13px}.stage{height:62vh;min-height:360px}#planetBox{width:104px;height:104px}#radarBox{width:120px;height:120px}#radarBox b{font-size:0}#radarBox b::after{content:"RADAR";font-size:11px}}
+</style>
+<main class="game">
+  <div class="stage" id="stage">
+    <canvas id="view" aria-label="Chase camera view of the rocket"></canvas>
+    <div class="inset" id="planetBox"><canvas id="planetCv"></canvas><b>PLANET</b></div>
+    <div class="inset" id="radarBox"><canvas id="radarCv"></canvas><b id="radarT">RADAR, TOP DOWN</b></div>
+    <div class="inset" id="camBox"><canvas id="camCv"></canvas><b>ONBOARD</b></div>
+    <div class="cams"><button class="btn" id="camSwap" title="C">View: chase</button><button class="btn" id="pauseBtn" title="Space">Pause</button><button class="btn" id="retroBtn" hidden>Retro (hold)</button><button class="btn" id="proBtn" hidden>Prograde (hold)</button><button class="warp num" id="warp" title="T">1× time</button></div>
+    <div class="hint" id="hint"></div>
+    <div class="stop" id="stopMsg">BURN NOW</div>
+    <div id="touch"></div><div id="joyRing" style="position:absolute;width:120px;height:120px;margin:-60px 0 0 -60px;border:2px solid #5fc4ff66;border-radius:50%;display:none;pointer-events:none"><div id="joyKnob" style="position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;background:#5fc4ff55"></div></div>
+  </div>
+
+  <style>
+  .panel{border:1px solid var(--line);border-radius:14px;background:var(--panel);padding:14px 14px 10px;display:flex;flex-direction:column;gap:10px}
+  .rows{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;align-items:baseline}
+  .rows dt{color:var(--dim);font-size:13px}
+  .rows dd{margin:0;text-align:right;font:600 19px/1.25 "Chakra Petch",sans-serif;white-space:nowrap}
+  .rows dd.ok{color:var(--good)}.rows dd.bad{color:var(--bad)}
+  .bar{height:10px;border-radius:6px;background:#0a0d1a;border:1px solid var(--line);overflow:hidden;position:relative}
+  .bar i{position:absolute;inset:0 auto 0 0;background:var(--fire);border-radius:6px}
+  .bar.fuel i{background:var(--cyan)}
+  .bar.stopm i{background:var(--good)}
+  .lbl{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--dim)}.lbl span:last-child{white-space:nowrap}
+  .keys{font-size:13px;color:var(--dim);border-top:1px solid var(--line);padding-top:8px;line-height:1.7}
+  .keys kbd{font:600 12px "Chakra Petch",sans-serif;color:var(--ink);background:#0a0d1a;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 5px}
+  </style>
+  <aside class="panel" aria-label="Instruments">
+    <dl class="rows">
+      <dt>Altitude</dt><dd class="num" id="iAlt">–</dd>
+      <dt id="lVd">Falling at</dt><dd class="num" id="iVd">–</dd>
+      <dt id="lVh">Sideways</dt><dd class="num" id="iVh">–</dd>
+      <dt id="lD">To the pad</dt><dd class="num" id="iD">–</dd>
+      <dt id="lTilt">Nose from vertical</dt><dd class="num" id="iTilt">–</dd>
+      <dt id="lW">Spin</dt><dd class="num" id="iW">–</dd>
+      <dt>Clock</dt><dd class="num" id="iT">–</dd>
+    </dl>
+    <div><div class="lbl"><span id="lStop">Stopping effort needed</span><span class="num" id="iStop">–</span></div><div class="bar stopm"><i id="bStop"></i></div></div>
+    <div><div class="lbl"><span>Throttle</span><span class="num" id="iThr">0%</span></div><div class="bar"><i id="bThr"></i></div></div>
+    <div><div class="lbl"><span>Fuel</span><span class="num" id="iFuel">500 kg</span></div><div class="bar fuel"><i id="bFuel"></i></div></div>
+    <div class="keys" id="keys">
+      <kbd>W</kbd>/<kbd>S</kbd> throttle up/down · <kbd>Z</kbd> full · <kbd>X</kbd> cut<br>
+      <kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> <span id="keySteer">lean the rocket (x and y on the radar)</span><br>
+      <span id="keyRetro"><kbd>R</kbd> <span id="keyRetroTxt">hold to point against your motion</span><br></span>
+      <kbd>T</kbd> time warp · <kbd>C</kbd> camera · <kbd>Space</kbd> pause · <kbd>Enter</kbd> fly again
+    </div>
+  </aside>
+</main>
+
+<style>
+.overlay{position:fixed;inset:0;background:#05060ccc;display:none;align-items:center;justify-content:center;padding:16px;z-index:10}
+.overlay.on{display:flex}
+.card{width:min(640px,100%);max-height:92vh;overflow:auto;background:var(--panel);border:1px solid #333c63;border-radius:16px;padding:22px 22px 18px}
+.card h2{margin:0 0 6px;font:700 30px/1.1 "Chakra Petch",sans-serif}
+.card p{margin:.4em 0;color:#c9cde0}
+.card ul{margin:.4em 0 .8em;padding-left:1.2em;color:#c9cde0}
+.verdict{font:700 22px/1.2 "Chakra Petch",sans-serif;margin:4px 0 10px}
+.verdict.good{color:var(--good)}.verdict.bad{color:var(--bad)}
+table{width:100%;border-collapse:collapse;margin:8px 0 12px;font-size:15px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right}
+th:first-child,td:first-child{text-align:left;color:var(--dim)}
+td.ok{color:var(--good)}td.bad{color:var(--bad)}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.small{font-size:13px;color:var(--dim)}
+.pick{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.pick .seg button{min-height:36px}
+</style>
+<div class="overlay on" id="brief" role="dialog" aria-modal="true" aria-labelledby="bT">
+  <div class="card">
+    <div class="pick" id="bPick">
+      <div class="seg" role="group" aria-label="Mission"><button data-x="land">Land</button><button data-x="launch">Launch to orbit</button></div>
+      <div class="seg" role="group" aria-label="Start" id="bDiff"><button data-d="0">Hop</button><button data-d="0.5">Descent</button><button data-d="1">Full mission</button></div>
+    </div>
+    <h2 id="bT">Land on the pad</h2>
+    <p id="bDesc"></p>
+    <ul id="bGoals"></ul>
+    <p id="bCatch"></p>
+    <p class="small" id="bMode"></p>
+    <div class="acts"><button class="btn go" id="flyBtn">Fly (Enter)</button><button class="btn" id="aiBtn">Watch the AI fly this start</button></div>
+  </div>
+</div>
+<div class="overlay" id="result" role="dialog" aria-modal="true" aria-labelledby="rT">
+  <div class="card">
+    <h2 id="rT">Flight over</h2>
+    <div class="verdict" id="rVerdict"></div>
+    <table><thead><tr><th></th><th>You</th><th id="rAiH">AI</th><th>Limit</th></tr></thead><tbody id="rBody"></tbody></table>
+    <p class="small" id="rNote"></p>
+    <div class="acts"><button class="btn go" id="retryBtn">Retry this start (Enter)</button><button class="btn" id="new2Btn">New start</button><button class="btn" id="ai2Btn">Watch the AI fly it</button></div>
+  </div>
+</div>
+
+<style>
+.about{padding:22px max(2vw,12px) 30px;max-width:1240px}
+.about h2{font:700 22px/1.2 "Chakra Petch",sans-serif;margin:0 0 6px}
+.about p{max-width:70ch;color:#c9cde0;margin:.5em 0}
+</style>
+<section class="about">
+  <h2>What's under the hood</h2>
+  <p>This is the same simulator as the notebook, ported line for line to JavaScript. It has a spherical toy planet with inverse-square gravity, a 6-degree-of-freedom rigid body with quaternion attitude, a gimbaled 18 kN engine, fuel burn, and the same kick-drift-kick integrator at 10 steps per second. Fed the same controls, it reproduces the Python trajectories to about 10<sup>−11</sup> m over a whole flight.</p>
+  <p>The ghost is the trained policy itself: 867 numbers in a 23 → 32 → 3 network, run in your browser on the same 23 observations it saw in training. Your score uses the exact reward the agent was trained on, so the two can be compared directly. Above about 170 is a very good landing.</p>
+  <p><b>Launch to orbit</b> uses the same rocket and planet, starting on the pad. The goal is a circular orbit 3 km up, in the plane that runs over the pad toward +x. The launch ghost is a second trained network, 995 numbers in a 27 → 32 → 3 network, trained on the reward shown in the results: the orbit's energy, eccentricity and perigee errors, summed over the whole 200 s window, plus a bonus for ending inside the 2–4 km band. Open loop, the launch port matches Python to about 10<sup>−10</sup> m. In closed loop, the launch network spins the rocket end over end and fires short pulses whenever the nose points the right way; that is the strategy it found, because nothing in its reward penalises spin. These pulses amplify last-digit floating-point differences. So its flight here can drift from the Python one by tens of metres by the end of the window. On 40 test launches it still reaches orbit every time, with scores within a few points of Python's.</p>
+  <p><b>Assisted</b> steering lets you choose a direction while an autopilot works the gimbal. When landing you lean; when launching you set a pitch angle that holds until you change it. <b>Raw gimbal</b> gives you exactly the agent's controls: throttle, plus the two engine-tilt angles in the rocket's own frame.</p>
+</section>
+
+<script>// Rocket lander simulator: a line-for-line port of rocket3d.py (one rocket, not batched).
+// World frame: planet-centred, pad at (0, 0, R_p). Body frame: +z out of the nose.
+// q = [w, x, y, z] maps body -> world; omega is in the body frame.
+const SIM = (() => {
+  const P = {
+    g: 3.0, R_p: 12000.0, m_dry: 1200.0, m_fuel0: 500.0, length: 14.0, radius: 1.0,
+    L_eng: 7.0, T_max: 18000.0, Isp: 300.0, g0: 9.80665, delta_max: 5.0 * Math.PI / 180,
+    dt: 0.1, t_max: 160.0, pad_radius: 25.0, v_safe: 2.5, tilt_safe: 10.0 * Math.PI / 180, w_safe: 0.2,
+    r_max: 30000.0, h_max: 25000.0,
+    h0: [9000.0, 11000.0], v_in0: [40.0, 80.0], v_tx0: [-40.0, 40.0], v_ty0: [-10.0, 10.0],
+    aim0: 400.0, nose_down_cone: 25.0 * Math.PI / 180, w0: [-0.03, 0.03],
+  };
+  P.GM = P.g * P.R_p * P.R_p;
+  P.m0 = P.m_dry + P.m_fuel0;
+  P.ve = P.Isp * P.g0;
+  const W = { fuel: 0.6, over: 0.01, speed: 20.0, dist: 15.0, tilt: 30.0, rate: 6.0, shape: 80.0, land: 120.0, noland: 150.0 };
+
+  // ---- small vector helpers ----
+  const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+  const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const norm = (a) => Math.sqrt(dot(a, a));
+  const unit = (a) => mul(a, 1 / norm(a));
+  const clip = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
+
+  // ---- quaternions ----
+  const qRotate = (q, v) => {           // body -> world
+    const w = q[0], u = [q[1], q[2], q[3]];
+    const uv = cross(u, v);
+    return add(v, mul(add(mul(uv, w), cross(u, uv)), 2));
+  };
+  const qConjRotate = (q, v) => qRotate([q[0], -q[1], -q[2], -q[3]], v);  // world -> body
+  const bodyZ = (q) => { const [w, x, y, z] = q; return [2 * (x * z + w * y), 2 * (y * z - w * x), 1 - 2 * (x * x + y * y)]; };
+  const bodyX = (q) => { const [w, x, y, z] = q; return [1 - 2 * (y * y + z * z), 2 * (x * y + w * z), 2 * (x * z - w * y)]; };
+  const qDeriv = (q, o) => {
+    const [w, x, y, z] = q, [p, r, s] = o;
+    return [0.5 * (-x * p - y * r - z * s), 0.5 * (w * p + y * s - z * r), 0.5 * (w * r - x * s + z * p), 0.5 * (w * s + x * r - y * p)];
+  };
+  const qFromZTo = (b) => {
+    const c = clip(b[2], -1, 1);
+    let ax = cross([0, 0, 1], b); const n = norm(ax);
+    ax = n > 1e-9 ? mul(ax, 1 / Math.max(n, 1e-12)) : [1, 0, 0];
+    const h = 0.5 * Math.acos(c);
+    return [Math.cos(h), ax[0] * Math.sin(h), ax[1] * Math.sin(h), ax[2] * Math.sin(h)];
+  };
+
+  // ---- geometry ----
+  const up = (r) => unit(r);
+  const altitude = (r) => norm(r) - P.R_p;
+  const gravity = (r) => { const rn = norm(r); return mul(r, -P.GM / (rn * rn * rn)); };
+  const tangentBasis = (u) => {
+    let e1 = sub([1, 0, 0], mul(u, u[0])); e1 = unit(e1);
+    return [e1, cross(u, e1)];
+  };
+  const inertia = (m) => [m * (3 * P.radius ** 2 + P.length ** 2) / 12, m * P.radius ** 2 / 2];
+  const vEnvelope = (h, m) => Math.sqrt(2 * Math.max(P.T_max / m - P.g, 0.1) * Math.max(h, 0));
+
+  // ---- seeded RNG (mulberry32) for starting states ----
+  const rng = (seed) => { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
+  const U = (rnd, lo, hi) => lo + (hi - lo) * rnd();
+
+  // same distribution as rocket3d.reset (difficulty d in [0,1])
+  function reset(seed, d = 1) {
+    const rnd = rng(seed);
+    const h = U(rnd, ...P.h0) * (0.1 + 0.9 * d);
+    const v_in = U(rnd, ...P.v_in0);
+    const spread = 0.3 + 0.7 * d;
+    const vtx = U(rnd, ...P.v_tx0) * spread, vty = U(rnd, ...P.v_ty0) * spread;
+    const t_fall = (-v_in + Math.sqrt(v_in * v_in + 2 * P.g * h)) / P.g;
+    const ax = U(rnd, -P.aim0, P.aim0) * spread, ay = U(rnd, -P.aim0, P.aim0) * spread;
+    const u0 = unit([ax - vtx * t_fall, ay - vty * t_fall, P.R_p]);
+    const r = mul(u0, P.R_p + h);
+    const [e1, e2] = tangentBasis(u0);
+    const v = add(add(mul(u0, -v_in), mul(e1, vtx)), mul(e2, vty));
+    const hi = Math.PI * d, lo = Math.max(0, hi - P.nose_down_cone);
+    const tilt = U(rnd, lo, hi), phi = U(rnd, 0, 2 * Math.PI);
+    const b = add(mul(u0, Math.cos(tilt)), mul(add(mul(e1, Math.cos(phi)), mul(e2, Math.sin(phi))), Math.sin(tilt)));
+    const q = qFromZTo(b);
+    const w = [U(rnd, ...P.w0), U(rnd, ...P.w0), 0];
+    return makeState(r, v, q, w, P.m_fuel0);
+  }
+
+  function makeState(r, v, q, w, mf) {
+    return { r: r.slice(), v: v.slice(), q: q.slice(), w: w.slice(), mf, t: 0, alive: true, fuel: 0,
+             gInt: [0, 0, 0], cost: 0, outcome: 0, tEnd: P.t_max, thr: 0, dx: 0, dy: 0 };
+  }
+
+  // rigid-body physics for one dt (rocket3d.step): no scoring, no terminations
+  function dynamics(s, u) {
+    const dt = P.dt;
+    let thr = clip(u[0], 0, 1);
+    const dx = clip(u[1], -1, 1) * P.delta_max, dy = clip(u[2], -1, 1) * P.delta_max;
+    if (!(s.mf > 0)) thr = 0;
+    const T = P.T_max * thr, m = P.m_dry + s.mf;
+    const sx = Math.sin(dx), sy = Math.sin(dy), sz = Math.sqrt(Math.max(1 - sx * sx - sy * sy, 0));
+    const Fb = [T * sx, T * sy, T * sz];
+    const tau = [P.L_eng * T * sy, -P.L_eng * T * sx, 0];
+    const aThr = mul(qRotate(s.q, Fb), 1 / m);
+
+    const g1 = gravity(s.r);
+    const vHalf = add(s.v, mul(add(aThr, g1), 0.5 * dt));
+    const rNew = add(s.r, mul(vHalf, dt));
+    const g2 = gravity(rNew);
+    const vNew = add(vHalf, mul(add(aThr, g2), 0.5 * dt));
+
+    const [It, Ia] = inertia(m);
+    const I = [It, It, Ia];
+    const gyro = cross(s.w, [I[0] * s.w[0], I[1] * s.w[1], I[2] * s.w[2]]);
+    const wNew = [s.w[0] + (tau[0] - gyro[0]) / I[0] * dt, s.w[1] + (tau[1] - gyro[1]) / I[1] * dt, s.w[2] + (tau[2] - gyro[2]) / I[2] * dt];
+    const qd = qDeriv(s.q, wNew);
+    let qNew = [s.q[0] + qd[0] * dt, s.q[1] + qd[1] * dt, s.q[2] + qd[2] * dt, s.q[3] + qd[3] * dt];
+    const qn = Math.hypot(...qNew); qNew = qNew.map((c) => c / qn);
+    const dm = Math.min(T / P.ve * dt, s.mf);
+
+    s.r = rNew; s.v = vNew; s.q = qNew; s.w = wNew;
+    s.mf -= dm; s.fuel += dm;
+    s.gInt = add(s.gInt, mul(add(g1, g2), 0.5 * dt));
+    s.t += dt; s.thr = thr; s.dx = dx; s.dy = dy;
+    return thr;
+  }
+
+  // one landing step; u = [throttle 0..1, gimbal_x -1..1, gimbal_y -1..1]
+  function step(s, u) {
+    const dt = P.dt;
+    if (!s.alive) { s.t += dt; return; }
+    const thr = dynamics(s, u);
+
+    // in-flight costs, exactly as in the training reward
+    s.cost += W.fuel * thr * dt;
+    const h = altitude(s.r);
+    const vDown = -dot(s.v, up(s.r));
+    s.cost += W.over * Math.max(vDown - vEnvelope(h, P.m_dry + s.mf), 0) * dt;
+
+    const oob = norm(sub(s.r, [0, 0, P.R_p])) > P.r_max || h > P.h_max;
+    if (h <= 0) { s.alive = false; s.outcome = 1; s.tEnd = s.t; }
+    else if (oob) { s.alive = false; s.outcome = 2; s.tEnd = s.t; }
+    else if (s.t >= P.t_max - 1e-9) { s.alive = false; s.outcome = 0; s.tEnd = s.t; }
+  }
+
+  function metrics(s) {
+    const u = up(s.r);
+    const d = P.R_p * Math.acos(clip(u[2], -1, 1));
+    const speed = norm(s.v);
+    const tilt = Math.acos(clip(dot(bodyZ(s.q), u), -1, 1));
+    const wmag = norm(s.w);
+    const landed = s.outcome === 1 && d < P.pad_radius && speed < P.v_safe && tilt < P.tilt_safe && wmag < P.w_safe;
+    return { d, speed, tilt, wmag, landed };
+  }
+
+  // total return, same formula as rocket3d.rollout
+  function score(s) {
+    const m = metrics(s);
+    let R = -s.cost;
+    R -= W.speed * Math.log1p(m.speed / P.v_safe);
+    R -= W.dist * Math.log1p(m.d / P.pad_radius);
+    R -= W.tilt * m.tilt;
+    R -= W.rate * Math.min(m.wmag, 5);
+    R += W.shape * Math.exp(-((m.d / P.pad_radius) ** 2) - (m.speed / P.v_safe) ** 2 - (m.tilt / P.tilt_safe) ** 2 - (m.wmag / P.w_safe) ** 2);
+    if (m.landed) R += W.land;
+    if (s.outcome !== 1) R -= W.noland;
+    return { ...m, R };
+  }
+
+  // 23 features, identical to rocket3d.observe
+  function observe(s) {
+    const rel = sub(s.r, [0, 0, P.R_p]);
+    const h = altitude(s.r), u = up(s.r);
+    const vDown = -dot(s.v, u);
+    const margin = Math.tanh((vDown - vEnvelope(h, P.m_dry + s.mf)) / 20);
+    const b = bodyZ(s.q), bx = bodyX(s.q);
+    return [rel[0] / 1000, rel[1] / 1000, Math.tanh(rel[0] / 40), Math.tanh(rel[1] / 40), h / 5000, Math.tanh(h / 150),
+            s.v[0] / 100, s.v[1] / 100, s.v[2] / 100, Math.tanh(s.v[0] / 8), Math.tanh(s.v[1] / 8), Math.tanh(s.v[2] / 8),
+            b[0], b[1], b[2], bx[0], bx[1], bx[2], s.w[0] / 0.5, s.w[1] / 0.5, s.w[2] / 0.5, s.mf / P.m_fuel0, margin];
+  }
+
+  // the trained network: 23 -> 32 tanh -> 3 (sigmoid throttle, tanh gimbals)
+  function makePolicy(theta, nObs = 23, H = 32) {
+    const W1 = theta.slice(0, nObs * H), b1 = theta.slice(nObs * H, nObs * H + H);
+    const o2 = nObs * H + H, W2 = theta.slice(o2, o2 + H * 3), b2 = theta.slice(o2 + H * 3, o2 + H * 3 + 3);
+    return (obs) => {
+      const hdn = new Array(H);
+      for (let j = 0; j < H; j++) { let a = b1[j]; for (let i = 0; i < nObs; i++) a += obs[i] * W1[i * H + j]; hdn[j] = Math.tanh(a); }
+      const z = [b2[0], b2[1], b2[2]];
+      for (let j = 0; j < H; j++) for (let k = 0; k < 3; k++) z[k] += hdn[j] * W2[j * 3 + k];
+      return [1 / (1 + Math.exp(-z[0])), Math.tanh(z[1]), Math.tanh(z[2])];
+    };
+  }
+
+  // attitude autopilot for "assisted" mode: point the thrust axis along bDes (world)
+  // a PD loop on the axis error, converted to gimbal angles through tau = r_eng x F
+  function gimbalFor(s, bDes, thr, kp = 9.0, kd = 8.0) {
+    const bb = qConjRotate(s.q, bDes);
+    const ang = Math.acos(clip(bb[2], -1, 1));
+    let ax = [-bb[1], bb[0], 0]; const n = norm(ax);
+    ax = n > 1e-6 ? mul(ax, 1 / n) : [1, 0, 0];
+    const m = P.m_dry + s.mf, [It, Ia] = inertia(m);
+    const tau = [It * (kp * ax[0] * ang - kd * s.w[0]), It * (kp * ax[1] * ang - kd * s.w[1])];
+    const lever = P.L_eng * Math.max(P.T_max * thr, 1e-6);
+    return [Math.asin(clip(-tau[1] / lever, -1, 1)) / P.delta_max, Math.asin(clip(tau[0] / lever, -1, 1)) / P.delta_max, ang];
+  }
+
+
+  // =====================================================================
+  // Launch to orbit: a port of rocket_orbit.py
+  // =====================================================================
+  const PO = {
+    t_max: 200.0, h_target: 3000.0, h_peri_min: 2000.0, h_apo_max: 4000.0, incl_max: 2.0 * Math.PI / 180,
+    n_target: [0, 1, 0], h_ref: 1.0e5, r_out: 12000.0 + 25000.0, tilt0_max: 2.0 * Math.PI / 180, fuel0: [470.0, 500.0],
+  };
+  PO.r_target = P.R_p + PO.h_target;
+  PO.v_circ = Math.sqrt(P.GM / PO.r_target);
+  PO.eps_target = -P.GM / (2 * PO.r_target);
+  const WO = { eps_s: 300.0, e_s: 0.02, h_s: 200.0, w_coarse: 100.0, w_fine: 10.0, w_plane: 30.0,
+               lam_run: 1.0, lam_end: 1.0, w_fuel: 0.3, r_orbit: 100.0, p_crash: 30.0, p_out: 30.0 };
+
+  function elements(r, v) {
+    const rn = norm(r), eps = 0.5 * dot(v, v) - P.GM / rn;
+    const hv = cross(r, v), h2 = dot(hv, hv);
+    const ev = sub(mul(cross(v, hv), 1 / P.GM), mul(r, 1 / rn)), e = norm(ev);
+    const rp = h2 / (P.GM * (1 + e));
+    const a = -P.GM / (2 * Math.min(eps, -1e-9));
+    const ra = eps < 0 ? a * (1 + e) : Infinity;
+    return { eps, e, hp: rp - P.R_p, ha: ra - P.R_p, hv, ev };
+  }
+  const planeError = (r, v) => { const hv = cross(r, v); return 1 - dot(hv, PO.n_target) / Math.sqrt(dot(hv, hv) + PO.h_ref ** 2); };
+  const inclination = (r, v) => { const hv = cross(r, v); return Math.acos(clip(dot(hv, PO.n_target) / Math.max(norm(hv), 1e-9), -1, 1)); };
+  const inBand = (r, v) => { const el = elements(r, v); return el.eps < 0 && el.hp >= PO.h_peri_min && el.ha <= PO.h_apo_max && inclination(r, v) <= PO.incl_max; };
+  function potential(r, v) {
+    const el = elements(r, v);
+    const dE = Math.abs(el.eps - PO.eps_target), e = el.e, dP = Math.max(PO.h_peri_min - el.hp, 0);
+    const dE0 = Math.abs(-P.GM / P.R_p - PO.eps_target), dP0 = PO.h_peri_min + P.R_p;
+    const coarse = dE / dE0 + e + dP / dP0;
+    const fine = Math.log1p(dE / WO.eps_s) + Math.log1p(e / WO.e_s) + Math.log1p(dP / WO.h_s);
+    return -WO.w_coarse * coarse - WO.w_fine * fine - WO.w_plane * planeError(r, v);
+  }
+
+  // same distribution as rocket_orbit.reset(d = 1): on the pad, random roll, <= 2 deg lean
+  function resetLaunch(seed) {
+    const rnd = rng(seed);
+    const tilt = U(rnd, 0, PO.tilt0_max), az = U(rnd, 0, 2 * Math.PI);
+    const b = [Math.sin(tilt) * Math.cos(az), Math.sin(tilt) * Math.sin(az), Math.cos(tilt)];
+    const q0 = qFromZTo(b), roll = U(rnd, 0, 2 * Math.PI);
+    const qr = [Math.cos(roll / 2), 0, 0, Math.sin(roll / 2)];
+    const q = qMul(q0, qr);
+    return makeLaunchState([0, 0, P.R_p], [0, 0, 0], q, [0, 0, 0], U(rnd, ...PO.fuel0));
+  }
+  function makeLaunchState(r, v, q, w, mf, lifted = false) {
+    const s = makeState(r, v, q, w, mf);
+    s.lifted = lifted; s.qPad = q.slice(); s.run = 0; s.tEnd = PO.t_max; s.launch = true;
+    s.phi = potential(s.r, s.v);
+    return s;
+  }
+  const qMul = (a, b) => [a[0] * b[0] - a[1] * b[1] - a[2] * b[2] - a[3] * b[3], a[0] * b[1] + a[1] * b[0] + a[2] * b[3] - a[3] * b[2],
+                          a[0] * b[2] - a[1] * b[3] + a[2] * b[0] + a[3] * b[1], a[0] * b[3] + a[1] * b[2] - a[2] * b[1] + a[3] * b[0]];
+
+  // one launch step, with the pad hold-down and the running reward of rocket_orbit.rollout
+  function stepLaunch(s, u) {
+    const kRun = WO.lam_run * P.dt / PO.t_max;
+    if (!s.alive) { s.t += P.dt; s.run += kRun * s.phi; s.thr = 0; return; }
+    const thr = dynamics(s, u);
+    const h0 = altitude(s.r);
+    if (!s.lifted && h0 < 0) { s.r = [0, 0, P.R_p]; s.v = [0, 0, 0]; s.w = [0, 0, 0]; s.q = s.qPad.slice(); }
+    const h = altitude(s.r);
+    if (h > 1) s.lifted = true;
+    s.phi = potential(s.r, s.v);
+    s.run += kRun * s.phi - WO.w_fuel * thr * P.dt;
+    s.cost += WO.w_fuel * thr * P.dt;
+    if (s.lifted && h <= 0) { s.alive = false; s.outcome = 1; s.tEnd = s.t; }
+    else if (norm(s.r) > PO.r_out) { s.alive = false; s.outcome = 2; s.tEnd = s.t; }
+    if (s.t >= PO.t_max - 1e-9) { if (s.alive) { s.alive = false; s.outcome = 0; } }
+  }
+  function windowOver(s) { return s.t >= PO.t_max - 1e-9; }
+
+  function scoreLaunch(s) {
+    const el = elements(s.r, s.v);
+    const ok = s.outcome === 0 && inBand(s.r, s.v);
+    let R = s.run + WO.lam_end * s.phi;
+    if (ok) R += WO.r_orbit;
+    if (s.outcome === 1) R -= WO.p_crash;
+    if (s.outcome === 2) R -= WO.p_out;
+    return { ...el, incl: inclination(s.r, s.v), orbit: ok, R };
+  }
+
+  // 27 features, identical to rocket_orbit.observe
+  function observeLaunch(s) {
+    const u = up(s.r), h = altitude(s.r);
+    const vr = dot(s.v, u), vh = norm(sub(s.v, mul(u, vr)));
+    const el = elements(s.r, s.v);
+    const de = (el.eps - PO.eps_target) / Math.abs(PO.eps_target);
+    const haf = Number.isFinite(el.ha) ? el.ha : 1e6;
+    const b = bodyZ(s.q), bx = bodyX(s.q);
+    return [u[0], u[1], u[2], h / PO.h_target, s.v[0] / 200, s.v[1] / 200, s.v[2] / 200, vr / 50, vh / PO.v_circ,
+            b[0], b[1], b[2], bx[0], bx[1], bx[2], s.w[0] / 0.5, s.w[1] / 0.5, s.w[2] / 0.5, s.mf / P.m_fuel0,
+            de, Math.tanh((el.eps - PO.eps_target) / 1000), Math.min(el.e, 1.5), Math.tanh(el.e / 0.05),
+            Math.tanh((el.hp - PO.h_target) / 2000), Math.tanh((haf - PO.h_target) / 2000), planeError(s.r, s.v), s.t / PO.t_max];
+  }
+
+  return { P, W, PO, WO, reset, makeState, step, dynamics, metrics, score, observe, makePolicy, gimbalFor,
+           resetLaunch, makeLaunchState, stepLaunch, scoreLaunch, observeLaunch, elements, inclination, planeError, potential, inBand, windowOver,
+           qRotate, qConjRotate, bodyZ, bodyX, up, altitude, vEnvelope, tangentBasis, vec: { add, sub, mul, dot, cross, norm, unit, clip } };
+})();
+if (typeof module !== "undefined") module.exports = SIM;
+</script>
+<script>const ASSETS = {"theta":[-0.201391202,-2.26834302,1.24841573,-0.455258725,-2.53548911,-1.02934351,1.42786533,3.96861966,4.74831882,-2.26903827,2.87164916,-1.97194807,-6.66151232,-1.37296566,-0.474425488,1.88428515,0.922998022,-4.35265061,-3.84562462,0.0372697194,2.59881188,0.505012023,-1.17688543,2.2497689,-3.47317184,-1.21120788,1.88089153,1.83298009,-2.43272122,1.15658466,-1.60098859,-4.48465727,-3.76898038,1.75732617,-2.31810436,-2.07063939,-0.824983995,2.49676473,-0.393196852,-12.3214593,1.95912895,1.32729126,-1.58767049,-1.97928104,3.19266643,2.74708707,5.19127402,-0.541499687,4.41721471,1.96733967,-3.35841457,2.29441845,0.843920326,1.41978837,-0.968283873,3.09052774,-2.91921936,-7.15882886,2.38342743,2.28503752,1.44827321,-2.61873607,3.12227758,-0.292962626,2.65554491,-7.57085179,4.40046947,0.948410894,-2.45785218,-0.689656942,3.18719712,2.72476505,-0.309962264,-1.52931546,-2.69095856,1.98688676,1.17472885,6.19830627,-1.028854,3.44416676,-1.90049862,-1.75731036,3.21011085,-1.83899204,2.68673932,-1.21568299,0.904390328,1.75341888,-2.68423416,0.455433035,1.12524568,-0.617061357,-2.75535568,-0.425518577,-1.03561296,-1.26331367,-4.32383481,3.99705676,0.288791666,-1.4524781,-2.08057809,3.27818189,-3.56877689,1.16091409,-1.73018116,1.61688498,0.537563929,-3.13833636,-1.0566324,0.639683944,1.71914125,6.46786643,3.41989274,-0.122872804,-1.46566606,-2.42895733,-2.85702522,0.532258098,0.993197303,1.63260544,0.242457708,-2.29849915,0.230258635,-2.50146695,1.17361025,2.68701633,1.4433864,0.859789132,2.10399678,0.333044387,-3.42164657,6.06608506,1.4038447,-1.18842475,-8.94551973,1.82814361,-7.75980607,-3.02116054,-3.69309695,-0.169668256,3.32822559,-5.20201699,-2.30280829,1.87679071,-4.42516442,-3.24940671,-4.54346365,1.94011205,-5.88586534,-3.03063462,-2.54812668,6.45853278,-0.58983882,2.25480713,-0.208136734,-5.47304068,4.81171801,-2.97849297,1.82057749,-2.59385349,0.0460215139,0.640860725,-2.9055665,2.61127381,1.99854113,-0.706706057,5.19235311,2.11401036,-0.94351145,-1.43062083,4.06191874,1.48941969,-0.471143385,1.10605168,-2.87441518,1.78276565,-1.22426507,-1.80925024,2.55408666,3.30081498,-1.74954223,1.64386017,-2.16756201,5.42594917,1.76293944,6.25913584,0.95478953,3.91867091,4.21938464,-1.49131592,-1.08040003,1.2704989,-1.49621152,4.91472734,0.451903273,2.21767176,-10.4738495,-7.63838546,-11.1500387,2.35892501,-2.53966123,-3.92862314,-1.64982632,2.50928767,2.64092324,7.26421059,0.163264874,2.22769381,-0.411435305,-1.97060877,2.0773415,-1.09010517,5.523771,4.10364598,3.43702996,4.40708476,-3.98973491,2.04465769,1.45422884,-2.892625,-2.02902396,2.56111001,-5.98462099,0.699699845,0.823158008,3.326563,-2.41811845,-0.365871834,-0.667033508,3.03258148,0.547217665,1.19954807,-3.1157434,2.89985273,0.437771709,-1.73349546,8.99248237,6.41714457,1.29988156,4.51794407,4.57481565,-2.50279009,1.27909086,-9.00959941,4.49277139,-7.21335942,-4.8998164,7.49527213,1.51674754,4.54859315,2.39212555,-0.837989775,-1.45289626,6.8371334,-0.757433647,5.01904766,-0.660844621,-0.558683393,-4.13646449,2.58538114,0.872719134,-0.73432004,-0.66662231,-5.02838317,1.30507419,-0.953013727,-0.852442484,1.20425001,-0.493979422,-3.95961389,-0.888738303,4.01643234,-4.69268209,-5.9136623,-0.825221197,6.86438493,-5.57183784,0.924024668,-4.13595368,8.01851935,1.47669411,-2.79536383,-1.1556145,2.75164886,2.8108164,-4.95135195,1.52840448,0.960101866,2.52321603,4.31340042,2.43528221,-1.6757528,-3.82933827,1.09517477,-3.13128221,0.066323299,-1.40887386,-3.5932059,-4.37659428,1.98502932,-2.79693317,4.44999556,-1.10538915,3.46359577,-1.81817895,-2.82042397,1.06027039,1.06693545,2.57457222,-2.87211914,-2.39606875,1.90969676,-4.80781608,6.02190404,2.36449352,-0.228297044,-3.34297889,-3.11406675,-0.212095423,0.401220693,-5.81982474,-5.3164825,1.19653963,-1.37503778,-3.27411669,2.65378599,0.993155096,4.95953268,1.52535044,1.66295501,-1.55011205,0.768541719,-0.827466439,0.0744703339,-0.618772356,4.61760954,4.34541428,-1.00702058,-3.10430794,-2.16943914,-3.3185582,3.2299424,-0.744786433,0.337919588,-4.21119865,-0.438309939,0.0449625094,2.67901019,2.93989632,1.56484541,3.30636119,4.33729316,1.27109579,1.71780908,1.41174432,2.06444719,4.20108886,-0.55084211,-1.89064455,-0.333666931,1.23832745,0.0781684488,1.42294978,3.6485486,-1.72403301,0.683794142,-1.18765688,2.46088451,-2.50944002,-0.951390456,-8.44322614,2.86002726,-2.11003909,-3.83296204,-6.74290501,4.39326106,2.69529088,1.95044306,-1.16585675,1.5776114,3.74813718,-0.178694871,1.29973138,0.640564231,2.46100838,2.59023191,-0.792591347,3.42466792,-3.81726722,-4.31981627,0.883157905,-1.29521507,-0.0628189741,2.21014249,-1.82648953,-1.84189428,-2.15049609,5.10207756,-7.23585765,0.505361268,-3.30098036,4.02019587,3.79958926,-0.779509985,4.76829961,-2.0758208,-2.11981294,3.00024755,-7.19085461,2.73978216,6.62184224,-2.75855384,-4.04012601,-3.51858629,2.37322899,-0.650642056,-5.29871509,1.58270837,-7.41343732,2.66707314,-0.587112417,-5.7177595,1.66119977,1.8166618,7.28862402,-2.62049095,-4.69825579,-1.5308357,4.696364,4.02999077,1.55128018,9.58452816,7.85576371,7.78598561,-2.54211174,2.93494369,-5.72699462,-1.66470994,-4.07989114,1.09537134,-1.42715424,-4.32031258,1.25491515,3.5672837,6.03836213,3.2473711,-4.23191937,-2.685548,2.57700957,-1.33858087,-5.46014585,-4.42602272,-1.04150207,-0.958661611,6.68743723,-1.1385579,4.93525966,-0.488976316,2.60239673,-5.5867101,5.01787159,-0.586543649,1.8254512,1.37133797,-3.42843797,-2.09675856,-2.32519726,3.37598479,-0.589254404,9.18165513,2.97435245,3.88597364,4.28761168,-5.31377345,-1.39772249,-5.24292627,1.73229756,-2.07266425,1.65612306,2.90846373,0.334816977,-2.95492262,0.378869614,-0.937207602,-0.400188301,-0.0850120659,-0.229366958,9.29604111,3.46022453,1.0568885,-3.41066837,-0.978927982,0.523529839,0.320822153,-2.39536216,-1.05748285,4.50229892,0.485685696,-0.108241976,3.69908779,-1.59554155,-3.23590944,-0.435745018,-0.58514285,-1.01993355,6.00628572,1.13791599,-4.9790623,0.883361278,-1.59662682,4.02154729,-1.03105388,0.72763242,-0.193486447,1.81637042,-3.59563999,1.05715344,-1.88033398,2.06840597,-2.54423189,0.454004172,0.955719673,1.78905236,0.900587837,5.98406756,3.65590276,-1.47275307,-0.290836557,-0.0906902436,0.251840539,-0.412760531,-0.298300878,-1.64282501,-1.87003521,-0.256699563,-0.284927019,3.89174567,-3.71290785,3.37460004,0.0756692789,0.738776919,-0.0932867522,0.977010682,-1.33032364,1.37335172,-5.33652897,1.17797161,0.404288629,4.03369117,2.14848342,4.61760571,-0.827324116,0.975910954,0.677782597,-3.94888718,5.22776652,0.106451659,-5.54838741,4.31606539,-0.367701604,-1.16839159,6.64376325,-1.31272288,-0.237646191,-2.62437348,4.05839711,-0.0689954401,-1.40453443,-0.157382292,1.71181451,-4.51888974,2.77354905,3.17825777,-0.794557052,3.93119558,-1.63249957,4.71732814,6.01931106,3.80556977,-4.4988424,1.31319181,-2.32398639,1.52817342,-4.88041186,-0.901944735,2.34970519,-1.2833566,-2.86904545,-0.141519901,0.0401454524,-4.10261858,-6.48832597,-6.11661868,0.399892612,-0.46605698,3.55322172,2.6796534,1.10337355,-8.15377279,-2.82447746,0.785399448,1.65725801,-0.331572905,-0.316817585,-4.06183778,-0.832791204,3.48442846,1.57925097,-4.51468458,-6.26030535,0.471835488,3.7236557,-6.78581885,3.7419155,-0.370811656,4.8421262,2.56598109,-4.76086574,-6.23411853,0.119603626,0.434842923,5.68118334,-5.3912594,-1.16968799,-2.5246795,-4.79525757,-2.11841734,-0.667781609,2.8559704,1.23178705,-0.615444854,2.2705174,-5.58709606,3.40926415,0.0317115838,2.26039048,-5.63404072,-0.105508231,-1.24231841,-4.9600235,2.62739304,-1.97760142,-1.37222625,-0.781412378,1.41331147,2.15425542,9.82999557,-2.99436401,-1.36893096,-1.15405905,2.42414322,-1.69866338,0.188069115,-2.50270716,3.41127225,3.20216273,-1.51943187,-0.767013321,-7.25571661,-3.75701212,-0.473285467,1.11258288,0.799162082,0.575813096,-3.32293985,4.35139859,-0.213419047,3.84112207,3.26484885,-3.37526711,-2.8952746,-4.23365179,-1.92356665,-5.65273367,2.81312292,-1.63130396,-3.10867531,-0.188148202,2.47452239,1.23671894,-0.894721838,0.0638822209,-5.46059697,-1.76118642,-1.29496179,2.98994938,0.236018506,-0.892524272,-1.30826646,-3.71193824,5.76157032,-0.172250742,-1.22324814,2.18099295,-2.66412343,-0.498856024,-1.71487499,-0.153193101,1.49469265,0.130873202,-1.59496209,0.662950356,-1.25470084,-1.36889111,-1.23099174,3.08011538,-5.2361927,-1.77114268,-4.62331374,3.15039225,-2.02971729,2.1618164,-4.20292345,3.5641146,-1.07296517,2.28958686,-2.614478,1.02733719,3.36720414,-3.45639923,2.83923476,-0.656415296,0.937973937,-1.62185419,0.95005281,-1.84560245,-3.76234783,-2.92330921,-2.9092966,-0.233374383,3.73703809,0.815987457,-2.64561623,2.75819399,-1.59703643,-2.5835271,-1.87167659,-0.59018874,-7.56204395,-1.10989361,3.42943523,4.99249809,2.99731023,-2.93382379,1.85172645,-1.82002718,-1.94877465,-6.79492248,2.26157252,-1.11604097,-1.73267851,-0.0137748056,-0.773693035,-0.104291316,-0.283523839,-2.0407632,0.962891512,2.28581615,0.395218022,-2.1628902,-2.3489168,5.35693054,-1.45185997,5.32651313,-1.7218191,0.787452282,4.92675397,-4.68910646,-0.25398287,1.75866911,-4.06776708,0.936708184,0.334393698,0.330614462,1.9541538,-1.61964457,-6.63156797,-1.89017814,4.21528218,0.0722124516,-1.24612712,-4.26734248,-3.34969107,0.180754923,-1.51239476,-1.47520571,2.39087572,-2.30350336,-1.05981709,-0.546041709,-1.53561686,0.452523249,0.81393816,0.783319068,2.40723084,2.88911678,-3.47804477,0.281880684,-2.81799878,0.645914412,0.81818434,-2.09892268,-1.82890638,-2.28326583,3.2291672,0.376957233,-0.291022183,0.300412787,3.20766828,0.607463237,2.82196198,-3.25806816,-0.65563904,-0.834562933,4.04020963,6.26308196,5.21459731,-2.07356847,5.83709087,3.59717622,-1.06654565,1.54039827,3.76529616,0.45480815,3.68557067,-2.378302,-1.09526128,-1.48599943,1.82562073,5.55145673,-5.62734309,3.15407818,-1.38567706,-3.95820302,3.72912902,2.07155734,2.30721513,-4.71602288,3.6909149,1.78695996,0.742543406,-2.86865624,-0.93789171,-0.395384275,0.293615382,-2.60694691,0.688742171,1.93367897,-0.635302281,-0.696319737,1.57362464,1.07752021,-4.19326039,-5.46334208,3.70857295,0.669813477,-1.32430313,2.05914223,-4.26945823,0.753628603,-1.49780805,-0.164056054,-1.55148004,-0.105598586,0.775808943,-0.6096931,-2.25315916],"sil":[[[[-0.4,1.3],[-1.0,1.3],[-1.0,10.5],[-0.992,10.818],[-0.967,11.136],[-0.926,11.455],[-0.868,11.773],[-0.793,12.091],[-0.702,12.409],[-0.595,12.727],[-0.471,13.045],[-0.331,13.364],[-0.174,13.682],[-0.0,14.0],[0.0,14.0],[0.174,13.682],[0.331,13.364],[0.471,13.045],[0.595,12.727],[0.702,12.409],[0.793,12.091],[0.868,11.773],[0.926,11.455],[0.967,11.136],[0.992,10.818],[1.0,10.5],[1.0,1.3],[0.4,1.3]],"#eeeeee"],[[[-1.0,7.6],[1.0,7.6],[1.0,8.3],[-1.0,8.3]],"#1e1e24"],[[[-1.0,10.5],[-0.992,10.818],[-0.967,11.136],[-0.926,11.455],[-0.868,11.773],[-0.793,12.091],[-0.702,12.409],[-0.595,12.727],[-0.471,13.045],[-0.331,13.364],[-0.174,13.682],[-0.0,14.0],[0.0,14.0],[0.174,13.682],[0.331,13.364],[0.471,13.045],[0.595,12.727],[0.702,12.409],[0.793,12.091],[0.868,11.773],[0.926,11.455],[0.967,11.136],[0.992,10.818],[1.0,10.5]],"#d8332f"],[[[-0.4,1.3],[0.4,1.3],[0.78,0.35],[-0.78,0.35]],"#3d3d44"],[[[-1.0,1.4],[-1.9,1.4],[-1.9,2.5],[-1.0,4.0]],"#2a2a33"],[[[1.0,1.4],[1.9,1.4],[1.9,2.5],[1.0,4.0]],"#2a2a33"],[[[-1.0,4.3],[-1.15,4.3],[-3.25,0.0],[-2.95,0.0]],"#55555f"],[[[1.0,4.3],[1.15,4.3],[3.25,0.0],[2.95,0.0]],"#55555f"]],"mesh":[[[[0.78,0.0,0.35],[0.733,0.267,0.35],[0.517,0.188,0.8],[0.55,0.0,0.8]],"bell"],[[[0.733,0.267,0.35],[0.598,0.501,0.35],[0.421,0.354,0.8],[0.517,0.188,0.8]],"bell"],[[[0.598,0.501,0.35],[0.39,0.675,0.35],[0.275,0.476,0.8],[0.421,0.354,0.8]],"bell"],[[[0.39,0.675,0.35],[0.135,0.768,0.35],[0.096,0.542,0.8],[0.275,0.476,0.8]],"bell"],[[[0.135,0.768,0.35],[-0.135,0.768,0.35],[-0.096,0.542,0.8],[0.096,0.542,0.8]],"bell"],[[[-0.135,0.768,0.35],[-0.39,0.675,0.35],[-0.275,0.476,0.8],[-0.096,0.542,0.8]],"bell"],[[[-0.39,0.675,0.35],[-0.598,0.501,0.35],[-0.421,0.354,0.8],[-0.275,0.476,0.8]],"bell"],[[[-0.598,0.501,0.35],[-0.733,0.267,0.35],[-0.517,0.188,0.8],[-0.421,0.354,0.8]],"bell"],[[[-0.733,0.267,0.35],[-0.78,0.0,0.35],[-0.55,0.0,0.8],[-0.517,0.188,0.8]],"bell"],[[[-0.78,0.0,0.35],[-0.733,-0.267,0.35],[-0.517,-0.188,0.8],[-0.55,0.0,0.8]],"bell"],[[[-0.733,-0.267,0.35],[-0.598,-0.501,0.35],[-0.421,-0.354,0.8],[-0.517,-0.188,0.8]],"bell"],[[[-0.598,-0.501,0.35],[-0.39,-0.675,0.35],[-0.275,-0.476,0.8],[-0.421,-0.354,0.8]],"bell"],[[[-0.39,-0.675,0.35],[-0.135,-0.768,0.35],[-0.096,-0.542,0.8],[-0.275,-0.476,0.8]],"bell"],[[[-0.135,-0.768,0.35],[0.135,-0.768,0.35],[0.096,-0.542,0.8],[-0.096,-0.542,0.8]],"bell"],[[[0.135,-0.768,0.35],[0.39,-0.675,0.35],[0.275,-0.476,0.8],[0.096,-0.542,0.8]],"bell"],[[[0.39,-0.675,0.35],[0.598,-0.501,0.35],[0.421,-0.354,0.8],[0.275,-0.476,0.8]],"bell"],[[[0.598,-0.501,0.35],[0.733,-0.267,0.35],[0.517,-0.188,0.8],[0.421,-0.354,0.8]],"bell"],[[[0.733,-0.267,0.35],[0.78,-0.0,0.35],[0.55,-0.0,0.8],[0.517,-0.188,0.8]],"bell"],[[[0.55,0.0,0.8],[0.517,0.188,0.8],[0.376,0.137,1.3],[0.4,0.0,1.3]],"bell"],[[[0.517,0.188,0.8],[0.421,0.354,0.8],[0.306,0.257,1.3],[0.376,0.137,1.3]],"bell"],[[[0.421,0.354,0.8],[0.275,0.476,0.8],[0.2,0.346,1.3],[0.306,0.257,1.3]],"bell"],[[[0.275,0.476,0.8],[0.096,0.542,0.8],[0.069,0.394,1.3],[0.2,0.346,1.3]],"bell"],[[[0.096,0.542,0.8],[-0.096,0.542,0.8],[-0.069,0.394,1.3],[0.069,0.394,1.3]],"bell"],[[[-0.096,0.542,0.8],[-0.275,0.476,0.8],[-0.2,0.346,1.3],[-0.069,0.394,1.3]],"bell"],[[[-0.275,0.476,0.8],[-0.421,0.354,0.8],[-0.306,0.257,1.3],[-0.2,0.346,1.3]],"bell"],[[[-0.421,0.354,0.8],[-0.517,0.188,0.8],[-0.376,0.137,1.3],[-0.306,0.257,1.3]],"bell"],[[[-0.517,0.188,0.8],[-0.55,0.0,0.8],[-0.4,0.0,1.3],[-0.376,0.137,1.3]],"bell"],[[[-0.55,0.0,0.8],[-0.517,-0.188,0.8],[-0.376,-0.137,1.3],[-0.4,0.0,1.3]],"bell"],[[[-0.517,-0.188,0.8],[-0.421,-0.354,0.8],[-0.306,-0.257,1.3],[-0.376,-0.137,1.3]],"bell"],[[[-0.421,-0.354,0.8],[-0.275,-0.476,0.8],[-0.2,-0.346,1.3],[-0.306,-0.257,1.3]],"bell"],[[[-0.275,-0.476,0.8],[-0.096,-0.542,0.8],[-0.069,-0.394,1.3],[-0.2,-0.346,1.3]],"bell"],[[[-0.096,-0.542,0.8],[0.096,-0.542,0.8],[0.069,-0.394,1.3],[-0.069,-0.394,1.3]],"bell"],[[[0.096,-0.542,0.8],[0.275,-0.476,0.8],[0.2,-0.346,1.3],[0.069,-0.394,1.3]],"bell"],[[[0.275,-0.476,0.8],[0.421,-0.354,0.8],[0.306,-0.257,1.3],[0.2,-0.346,1.3]],"bell"],[[[0.421,-0.354,0.8],[0.517,-0.188,0.8],[0.376,-0.137,1.3],[0.306,-0.257,1.3]],"bell"],[[[0.517,-0.188,0.8],[0.55,-0.0,0.8],[0.4,-0.0,1.3],[0.376,-0.137,1.3]],"bell"],[[[1.0,0.0,1.3],[0.94,0.342,1.3],[0.94,0.342,7.6],[1.0,0.0,7.6]],"body"],[[[0.94,0.342,1.3],[0.766,0.643,1.3],[0.766,0.643,7.6],[0.94,0.342,7.6]],"body"],[[[0.766,0.643,1.3],[0.5,0.866,1.3],[0.5,0.866,7.6],[0.766,0.643,7.6]],"body"],[[[0.5,0.866,1.3],[0.174,0.985,1.3],[0.174,0.985,7.6],[0.5,0.866,7.6]],"body"],[[[0.174,0.985,1.3],[-0.174,0.985,1.3],[-0.174,0.985,7.6],[0.174,0.985,7.6]],"body"],[[[-0.174,0.985,1.3],[-0.5,0.866,1.3],[-0.5,0.866,7.6],[-0.174,0.985,7.6]],"body"],[[[-0.5,0.866,1.3],[-0.766,0.643,1.3],[-0.766,0.643,7.6],[-0.5,0.866,7.6]],"body"],[[[-0.766,0.643,1.3],[-0.94,0.342,1.3],[-0.94,0.342,7.6],[-0.766,0.643,7.6]],"body"],[[[-0.94,0.342,1.3],[-1.0,0.0,1.3],[-1.0,0.0,7.6],[-0.94,0.342,7.6]],"body"],[[[-1.0,0.0,1.3],[-0.94,-0.342,1.3],[-0.94,-0.342,7.6],[-1.0,0.0,7.6]],"body"],[[[-0.94,-0.342,1.3],[-0.766,-0.643,1.3],[-0.766,-0.643,7.6],[-0.94,-0.342,7.6]],"body"],[[[-0.766,-0.643,1.3],[-0.5,-0.866,1.3],[-0.5,-0.866,7.6],[-0.766,-0.643,7.6]],"body"],[[[-0.5,-0.866,1.3],[-0.174,-0.985,1.3],[-0.174,-0.985,7.6],[-0.5,-0.866,7.6]],"body"],[[[-0.174,-0.985,1.3],[0.174,-0.985,1.3],[0.174,-0.985,7.6],[-0.174,-0.985,7.6]],"body"],[[[0.174,-0.985,1.3],[0.5,-0.866,1.3],[0.5,-0.866,7.6],[0.174,-0.985,7.6]],"body"],[[[0.5,-0.866,1.3],[0.766,-0.643,1.3],[0.766,-0.643,7.6],[0.5,-0.866,7.6]],"body"],[[[0.766,-0.643,1.3],[0.94,-0.342,1.3],[0.94,-0.342,7.6],[0.766,-0.643,7.6]],"body"],[[[0.94,-0.342,1.3],[1.0,-0.0,1.3],[1.0,-0.0,7.6],[0.94,-0.342,7.6]],"body"],[[[1.0,0.0,7.6],[0.94,0.342,7.6],[0.94,0.342,8.3],[1.0,0.0,8.3]],"band"],[[[0.94,0.342,7.6],[0.766,0.643,7.6],[0.766,0.643,8.3],[0.94,0.342,8.3]],"band"],[[[0.766,0.643,7.6],[0.5,0.866,7.6],[0.5,0.866,8.3],[0.766,0.643,8.3]],"band"],[[[0.5,0.866,7.6],[0.174,0.985,7.6],[0.174,0.985,8.3],[0.5,0.866,8.3]],"band"],[[[0.174,0.985,7.6],[-0.174,0.985,7.6],[-0.174,0.985,8.3],[0.174,0.985,8.3]],"band"],[[[-0.174,0.985,7.6],[-0.5,0.866,7.6],[-0.5,0.866,8.3],[-0.174,0.985,8.3]],"band"],[[[-0.5,0.866,7.6],[-0.766,0.643,7.6],[-0.766,0.643,8.3],[-0.5,0.866,8.3]],"band"],[[[-0.766,0.643,7.6],[-0.94,0.342,7.6],[-0.94,0.342,8.3],[-0.766,0.643,8.3]],"band"],[[[-0.94,0.342,7.6],[-1.0,0.0,7.6],[-1.0,0.0,8.3],[-0.94,0.342,8.3]],"band"],[[[-1.0,0.0,7.6],[-0.94,-0.342,7.6],[-0.94,-0.342,8.3],[-1.0,0.0,8.3]],"band"],[[[-0.94,-0.342,7.6],[-0.766,-0.643,7.6],[-0.766,-0.643,8.3],[-0.94,-0.342,8.3]],"band"],[[[-0.766,-0.643,7.6],[-0.5,-0.866,7.6],[-0.5,-0.866,8.3],[-0.766,-0.643,8.3]],"band"],[[[-0.5,-0.866,7.6],[-0.174,-0.985,7.6],[-0.174,-0.985,8.3],[-0.5,-0.866,8.3]],"band"],[[[-0.174,-0.985,7.6],[0.174,-0.985,7.6],[0.174,-0.985,8.3],[-0.174,-0.985,8.3]],"band"],[[[0.174,-0.985,7.6],[0.5,-0.866,7.6],[0.5,-0.866,8.3],[0.174,-0.985,8.3]],"band"],[[[0.5,-0.866,7.6],[0.766,-0.643,7.6],[0.766,-0.643,8.3],[0.5,-0.866,8.3]],"band"],[[[0.766,-0.643,7.6],[0.94,-0.342,7.6],[0.94,-0.342,8.3],[0.766,-0.643,8.3]],"band"],[[[0.94,-0.342,7.6],[1.0,-0.0,7.6],[1.0,-0.0,8.3],[0.94,-0.342,8.3]],"band"],[[[1.0,0.0,8.3],[0.94,0.342,8.3],[0.94,0.342,10.5],[1.0,0.0,10.5]],"body"],[[[0.94,0.342,8.3],[0.766,0.643,8.3],[0.766,0.643,10.5],[0.94,0.342,10.5]],"body"],[[[0.766,0.643,8.3],[0.5,0.866,8.3],[0.5,0.866,10.5],[0.766,0.643,10.5]],"body"],[[[0.5,0.866,8.3],[0.174,0.985,8.3],[0.174,0.985,10.5],[0.5,0.866,10.5]],"body"],[[[0.174,0.985,8.3],[-0.174,0.985,8.3],[-0.174,0.985,10.5],[0.174,0.985,10.5]],"body"],[[[-0.174,0.985,8.3],[-0.5,0.866,8.3],[-0.5,0.866,10.5],[-0.174,0.985,10.5]],"body"],[[[-0.5,0.866,8.3],[-0.766,0.643,8.3],[-0.766,0.643,10.5],[-0.5,0.866,10.5]],"body"],[[[-0.766,0.643,8.3],[-0.94,0.342,8.3],[-0.94,0.342,10.5],[-0.766,0.643,10.5]],"body"],[[[-0.94,0.342,8.3],[-1.0,0.0,8.3],[-1.0,0.0,10.5],[-0.94,0.342,10.5]],"body"],[[[-1.0,0.0,8.3],[-0.94,-0.342,8.3],[-0.94,-0.342,10.5],[-1.0,0.0,10.5]],"body"],[[[-0.94,-0.342,8.3],[-0.766,-0.643,8.3],[-0.766,-0.643,10.5],[-0.94,-0.342,10.5]],"body"],[[[-0.766,-0.643,8.3],[-0.5,-0.866,8.3],[-0.5,-0.866,10.5],[-0.766,-0.643,10.5]],"body"],[[[-0.5,-0.866,8.3],[-0.174,-0.985,8.3],[-0.174,-0.985,10.5],[-0.5,-0.866,10.5]],"body"],[[[-0.174,-0.985,8.3],[0.174,-0.985,8.3],[0.174,-0.985,10.5],[-0.174,-0.985,10.5]],"body"],[[[0.174,-0.985,8.3],[0.5,-0.866,8.3],[0.5,-0.866,10.5],[0.174,-0.985,10.5]],"body"],[[[0.5,-0.866,8.3],[0.766,-0.643,8.3],[0.766,-0.643,10.5],[0.5,-0.866,10.5]],"body"],[[[0.766,-0.643,8.3],[0.94,-0.342,8.3],[0.94,-0.342,10.5],[0.766,-0.643,10.5]],"body"],[[[0.94,-0.342,8.3],[1.0,-0.0,8.3],[1.0,-0.0,10.5],[0.94,-0.342,10.5]],"body"],[[[1.0,0.0,1.4],[1.9,0.0,1.4],[1.9,0.0,2.5],[1.0,0.0,4.0]],"fin"],[[[0.0,1.0,1.4],[0.0,1.9,1.4],[0.0,1.9,2.5],[0.0,1.0,4.0]],"fin"],[[[-1.0,0.0,1.4],[-1.9,0.0,1.4],[-1.9,0.0,2.5],[-1.0,0.0,4.0]],"fin"],[[[-0.0,-1.0,1.4],[-0.0,-1.9,1.4],[-0.0,-1.9,2.5],[-0.0,-1.0,4.0]],"fin"],[[[0.82,0.594,4.3],[0.594,0.82,4.3],[2.079,2.305,0.0],[2.305,2.079,0.0]],"leg"],[[[1.842,1.842,0.02],[2.542,1.842,0.02],[2.542,2.542,0.02],[1.842,2.542,0.02]],"leg"],[[[-0.594,0.82,4.3],[-0.82,0.594,4.3],[-2.305,2.079,0.0],[-2.079,2.305,0.0]],"leg"],[[[-2.542,1.842,0.02],[-1.842,1.842,0.02],[-1.842,2.542,0.02],[-2.542,2.542,0.02]],"leg"],[[[-0.82,-0.594,4.3],[-0.594,-0.82,4.3],[-2.079,-2.305,0.0],[-2.305,-2.079,0.0]],"leg"],[[[-2.542,-2.542,0.02],[-1.842,-2.542,0.02],[-1.842,-1.842,0.02],[-2.542,-1.842,0.02]],"leg"],[[[0.594,-0.82,4.3],[0.82,-0.594,4.3],[2.305,-2.079,0.0],[2.079,-2.305,0.0]],"leg"],[[[1.842,-2.542,0.02],[2.542,-2.542,0.02],[2.542,-1.842,0.02],[1.842,-1.842,0.02]],"leg"]],"cam":{"pos":[1.45,0.0,9.0],"f":[0.42261826174069944,0.0,-0.9063077870366499],"u":[0.9063077870366499,0.0,0.42261826174069944],"r":[0.0,-1.0,0.0]},"colors":{"bell":"#3d3d44","body":"#eeeeee","band":"#1e1e24","nose":"#d8332f","fin":"#2a2a33","leg":"#55555f"},"theta_orbit":[3.945776017952989,2.3184147554608656,1.1234323753983448,0.16707354862254087,0.449348325886734,-2.99959021686556,1.1931019329146564,-1.380619240829906,1.6885247782241835,-3.8158902101399113,-0.007535442623553781,0.6764474570869685,-2.3632109176626233,7.017191609568982,1.9108531507622297,-0.037083341117850444,-2.673491697857259,-2.579848100465069,3.014893186916828,2.0874291235197715,-2.670686001419424,-2.2907357882149446,-1.0853996910458337,1.4635650419264723,-2.8652232558188073,0.33510965427438744,-2.2602758950281276,-2.6732956499103273,4.855586342766352,1.0605656032189492,-1.2135868230577338,2.1996460083836173,3.6205299608675197,3.3795181720796195,1.9435848518905403,-0.2018917857342729,-2.5486708096825077,4.153834758368358,-7.071487563267965,2.1057635295648063,-5.08518646203884,1.883555219711011,-4.567071032100919,-3.4274557139791537,-1.4338577654374116,-0.8975728325384265,-1.7000599713825093,1.2377656183408177,-1.1938284477941736,3.8709431735843056,3.6239130613537456,-2.178908897657647,-1.1939814231311463,-3.3220797446757104,-6.968627426563075,4.733800897658383,-0.6450765047710748,-2.23401797226007,-2.4898278881090707,-2.4891811098714673,0.9159053148694466,3.101659508439933,-7.29763133636647,1.8246146142551283,-6.450448424050019,3.8882190894028117,1.9966971202110646,-3.4976023172553945,5.905977294674711,0.5314069110988482,-2.2794543468532718,5.78276010246039,1.8027176833714367,-2.8209225675506353,0.9912047937694657,-0.46961128191368096,-0.7683368048815096,-4.782180868032677,5.107593964889628,2.501942373713963,-0.68138021469419,-0.3074478334467595,-3.8463188989675032,2.058992356860605,1.30807244280345,-3.49504759187895,3.280509415246939,1.215636729358037,2.377875476932535,1.3092626163363685,-3.7712683682185806,-3.0807466370109933,-2.996409301286913,4.457300453647328,-1.0864451038525333,2.2486011413778337,-1.7438538626157212,-5.328463749706529,-3.6889995501334885,-0.6016474269095932,-0.9959255469797338,-2.1298074960210136,0.04302182652178731,6.610787205043415,2.2441296939837354,-2.569352183597246,2.894134708801922,1.219164037216935,-0.10843575009314471,0.49445057357033734,-3.615359257487502,12.374138682901267,7.459021513532706,0.8584697894556718,0.9446619181104928,1.3611035415585175,-1.475809004229871,-0.7668809227408229,3.973947734209642,6.093198478841756,4.851190948633917,0.9324146835398964,-7.935973280678009,0.2420542389334606,10.219529876784781,0.0515092719091111,4.31438943272032,-0.9536195763098781,-0.1284593346554957,1.3413676403677517,-2.37070502475164,1.8649180831046128,-1.1012978110818061,-0.7552233628819185,-1.8793538153618157,1.3787078998656639,2.0984101191481366,3.246757273111621,-0.047376573183079584,-5.376224358997136,-3.014207943907356,-2.1584519911647675,6.1187299917922955,-5.038027060036712,3.4205463270071856,0.7038827083354523,2.9050634599964367,3.6665443561292865,-3.241068819537504,-3.3372349859330868,1.7749413895706294,-4.188604949192302,-0.6795899676714626,0.48707786889795857,1.1091335415067718,2.249675406074779,-3.0098611631725176,-2.9666958312219824,-1.618748185815231,0.6849923055062804,-9.21844690868532,3.038447199628905,3.155550932672027,-2.4373856347124043,0.2846570737825227,-1.7217430606440631,-0.6253442064904061,5.236535568976473,4.094651709934989,-4.5123618650066595,6.47997380235302,0.6480171855861724,3.2254396844151034,1.6810320812838366,1.5339717040476395,4.767564716979677,-1.1967292615392655,-3.714182331982675,3.313572508999333,-0.2013730938608601,4.928688855522827,2.304960961780337,-2.6503612800634637,-3.488843712104492,1.8092637626226586,-6.825593096199767,0.8560338666217385,7.591189331914122,0.9682724651956691,-1.2470950968124594,-9.308502945609181,-2.500974662789749,1.107727087730343,-1.6264154832336863,2.608159502593592,1.2273056579495405,-0.6774265521094017,-1.240725000484894,-0.6150684721972626,1.6248862755207536,-0.4028568711683809,3.021002842062933,-1.0645037209256125,3.1186836931930215,-1.1181308129407772,5.709633284120245,-0.1726392082781283,3.5397945325797058,9.555379749625278,2.0351479063968565,-3.6309898463120818,2.1387113426889077,5.196842505427367,2.541986632391057,0.5235409038012847,-3.7974043763711394,-5.679352824573836,0.7323291831143502,1.6512798842364051,5.194310973863174,-1.6075293031895437,-0.32674351638341914,-1.9855308331672614,-3.0139524919760716,-1.2670241247996799,-3.736517810074967,-1.6179886066428961,1.3146274615374896,-4.727911523737593,-2.6702136605694227,1.2821416537833938,-4.848832879004585,8.236265587617485,3.046908321995358,-2.5918123015204384,-0.44870906061228755,-1.5227123814231127,0.24405193897608812,-1.775445245507957,1.7739731168112343,-5.450782273623216,3.1930454509499047,2.434652496168527,2.5143391498858616,-1.1398414756354938,0.0928789647812506,-0.04550207902756924,5.285455538295876,5.103362713028676,1.5506938652675741,0.30542054976732225,2.471331222144573,-1.0762267105706256,1.4250165010885172,-0.8006685317297013,-3.24539246618321,-3.6744150703304594,-10.590029379193789,-1.9807068499280782,2.7625478123967895,-1.4332139070617744,5.315383716921118,-5.955746780544862,0.1546064919276684,-2.789755529677712,-0.711634648066189,1.6881926613229095,2.340493725676171,1.5831966817888943,-2.994885790754374,-0.6789650283070803,5.628761889186835,0.7435384627364199,-6.498785120786043,-2.52559710035266,0.643849754121034,0.1892336560144996,2.275248312849806,3.0683408810068156,-1.6433342065693752,-3.02251970803959,3.3809441847910273,5.07603098163972,-6.143167548115884,-0.36455199064998256,-1.6467340551391452,3.541853084341471,0.7968902440870635,8.71013639777525,0.9322685502088265,4.033123126736329,4.389994062591676,-0.33221605516863495,-0.8702887637394221,-11.685150767732205,3.149478720961359,2.0750784590602556,-0.8982256422956605,-5.923248420361743,8.146450550818724,0.883372626843255,-1.1473309554974893,-4.92573482387764,2.4229328642539927,3.1035001612554685,0.11179704353555214,4.714726861010817,0.9086498501604748,-0.6666904731942438,3.2714490123132185,1.2931505057682628,-9.205637716077407,2.885661349387401,1.9029091870025625,2.2342952611600078,5.277591070968072,-2.392209749533172,-3.795694493363285,0.1558221730834314,-0.18166591572893187,0.5879568979497581,2.529196201043289,1.993605740512313,3.8303117967694025,-2.258249354591743,0.2036157435515751,-0.19922581088865565,-0.3544030181047174,2.3391180493169648,-2.3828317476404135,0.24109940998491752,4.035966698622128,0.797553107576086,0.26134806119022935,0.28925782652490073,0.6625407932198358,2.0926054673511243,-13.917210629341621,-8.805185546189849,2.626863438313771,1.8251402094451792,-3.16097777313847,-4.166180474257475,-2.052204856434869,1.6508649454964495,-0.5428150017919166,4.688017944638442,1.9912780816653877,2.5444786879687316,1.1136678482250821,-26.016858285915255,0.01198294044989795,5.446296282721685,5.903180936783211,7.876449843952735,1.5024085084650758,0.759732996445315,2.964541289700818,-0.42902880690828166,0.33359137693694146,2.11753672268891,-3.2223000507420685,2.6957356310799527,-3.8438111538375437,0.5332358727728616,-1.2718005495990141,1.2803903203317701,-8.540168880073365,-7.5154633787730045,4.51863670216989,-1.6157593559150076,2.377074022957441,6.849359958942668,-2.5289172935967987,1.7289468329499007,-4.418524231623858,-1.5703812415790779,2.9843593560393065,0.13203961492677055,1.9924844075231232,8.819645491088506,3.9875882745507942,-0.8757902107502425,-0.4224871979473014,4.8999807397336035,-2.6486835550905283,-2.6283923974566914,-3.513390924641942,-4.392384292625317,-3.5940600932436753,-1.3191001100970028,-0.6487365843918544,-1.8116824125929314,2.090764302974264,-0.6772346151793199,1.8645512247742388,0.9915565773979479,1.2573828631059578,1.7174809424079185,-4.5622759558407875,4.131674178786345,0.11552229211594889,2.74148296226784,1.746521831629511,0.12490206528172285,-4.300871581238688,4.754529042385547,-1.3697942387710262,-3.462630375906805,0.01658429287094769,0.10868235663359971,-4.488942974451326,3.0709286327845553,-0.444910787997928,-0.14836348166163324,4.091123049250399,-2.575764499398779,-4.37953666541377,0.9361307158104799,-0.6621116785882901,0.4065225920264093,-0.22983212022723412,-1.8457355327482843,1.4804185519448578,0.9430040562079033,-1.288339475454926,2.267098814717269,1.592446009539904,-5.471902911527403,2.6895612742248294,1.1424892247532006,0.057568568652108326,-1.9160360452756948,-1.8494488810539669,-3.831948973775972,10.725288304407284,-0.10216100464226481,-2.1356546907908665,-2.4048162432527116,3.248204148691793,1.4505582593488813,-1.983454130614705,-1.9509991522513621,-3.4776232938329663,1.1594178424691974,-0.7435441631479852,-0.049155719877399764,0.5798834416563486,-2.3301409609457626,-3.9419785391867825,-5.369384780479168,-1.3271018559916934,-2.23436732952045,8.86620022666903,-1.2112127263904853,-3.1607214986492145,-0.8982208041851092,-1.8508740371263481,3.890525843560755,10.896989009214908,6.5344476732669845,-0.3025013713371645,-6.331044093111609,-2.211549814271334,8.576048952592734,-2.337625868617251,-1.5438412665205168,-6.647115882622079,-3.7953982333961966,5.244037230913341,-1.0214840487315335,-2.4689937695964583,-0.07108320377681145,6.615049859619052,-2.1737548077661226,-0.10309577524694367,-2.2281078402275996,-1.533671138319162,0.15163812958772235,1.073385709063741,-0.5048668626946957,-7.008464777147364,-1.9073632314597975,1.5450940581141241,-0.10126535498075384,-7.770703799089004,0.058904960826912545,-3.2816521980314444,1.9403278886772852,-1.88076686703733,-1.7901537736366162,0.08277850753994012,0.08523909752834896,0.6536793860104162,0.2422354628770204,-0.2588207194065803,1.872318614883981,-5.376284171184422,-1.0171438814400655,-1.403326179937973,1.7741131173404914,-2.2373173256627727,-4.7829078342612386,-0.42857293134687013,-2.6236678095902053,1.2471867353875836,1.8912338882224815,-1.3988217132233116,-3.4165151900065145,4.578178407313321,-10.245178386065822,-4.227622770231682,5.190177830540896,6.323249343707375,2.7581177614835783,0.8002699140326541,-0.5030039475914799,1.1625480997667765,0.21131618572936783,5.607223032150499,1.0855758330621599,1.4655251941730227,1.4004306594490525,0.2522688074604811,2.0969057389926093,-0.762990510904574,-9.652702683007321,5.498580957683777,-0.9720100691679134,4.382800582106038,-3.309406192458691,1.3989772415739585,-0.9861712434277591,0.4533237097073691,-2.3754323780561375,-8.63127795519155,-2.941909883853469,-4.759091366524695,4.4006268909997575,-3.7925847814297615,-1.269537313854199,-5.224686360561208,-2.641921536368224,-2.026429283288253,1.509452410262873,1.2042407499472554,1.7342406393102403,-7.433380364892069,1.3394683640953657,4.505562191773201,-3.3854090090065783,-3.396733297825546,2.4358406724778865,-2.931064749434505,2.443207997878565,-2.598418606978532,-3.225917391174749,3.532033485361453,0.6785110289007518,-2.6891781828059598,-1.2898722586512679,4.569747106374915,-2.1380905637204886,-2.395321235429815,1.9558506617801086,-3.6844126776196124,-6.654334580566132,2.345716058202433,1.9894879681744004,-1.6360908414195807,-9.614647986340628,-6.493956951777912,-0.1577083173291179,4.697451120055692,-1.3418193864718069,4.290905772275479,2.310503414006679,-5.249457261217152,-0.5952233068212545,0.5135791721822528,-3.0710910054315774,-11.09514945858672,-3.7053823910011507,-0.19742213333167005,2.6293959861473533,0.00630563237530234,-1.1242920069323377,3.4025758494596823,-0.5121713486626354,-3.6339337818383135,-0.6904841706888056,4.392757429320372,-1.3963793512040146,-0.720464637680073,1.598406992153579,0.21740702256547872,-0.420187605627444,-0.5289394343669317,0.9991286684569676,3.9243924406899873,0.6493955046199513,-12.719300569178792,1.3114875296792134,0.7405774012412113,0.4720593533003518,2.7402866973952724,0.05686427168518821,-1.5394929791111722,-2.1078196527889608,-0.6605858519187853,2.1436764242446475,0.7563274559377434,0.743928528043202,3.638691356378629,-1.9735760121059305,0.08657811170723653,-2.1520304745675984,-6.655651106687938,-4.766915189746912,1.10587394499832,8.876719532959303,-1.3708949876195822,1.317917614026698,0.9974624770499683,2.033958569644017,-2.257574127203696,0.00540096766830693,3.8250342895271725,3.986518985897339,-2.249098654416564,-1.470632209644567,5.715682182712177,1.2961684000953797,-4.0169657173129005,-7.70448622353451,2.54588692441151,2.4538542891775914,-1.5573500563146851,-0.4024168143120942,-10.703081420518657,0.3323571495942515,0.2558550047162751,0.3676907428223212,9.712898190748295,-1.4175391995027262,6.415793244917445,-0.6843626400039517,3.584022668555172,-1.098475900941043,0.8193370936514897,1.015859667955777,2.5248514201041763,9.265103110569177,-2.4092836723823567,-1.9412947782599557,-2.4818170741912704,-0.9455723321280416,0.8005236020311665,-3.9973834658683223,-7.118010845398125,1.16256905421377,-4.6707516317695426,2.888532353582749,0.07014862968540089,-3.525258692436698,-5.6939124654570294,-4.228062916988585,-4.98480384337769,-1.62145811323751,4.8796832732488955,0.8720849264943719,-5.5822605178809495,0.5700825452012814,-0.8280277264804536,-1.1692860325637395,0.37690965760894807,-4.835532247534782,-0.9440579098792695,-1.3465612538013962,-1.1612584681292404,-1.451030832897021,0.7494313678055949,-0.66721978326103,4.250873453292607,-0.26785998294118263,-0.6001124450195727,-0.7764846215523994,5.7418924574198975,1.4400213577100145,-1.790148522047822,-2.145248544436894,1.8800996902660723,5.54307192981132,-4.371606798187265,5.932964806198866,-2.290340147893799,3.689186571124714,-0.020137181059416906,-5.158943412070219,-9.301331280437303,1.8460298960032924,-6.2678260677934725,1.6020639114205404,0.18237761652554013,-2.883235272581896,-3.439378593615583,-4.479485012557908,1.984451078106829,-4.108841570599037,-0.9734566234879117,-4.846587729974571,-2.330855617371979,-2.806189355506451,-6.3021761040301865,6.582697064933969,6.725713077235858,-1.423517760042357,-1.9321214102313016,7.297474464742775,8.102426579629583,0.03881556552078312,2.2964735674752124,-5.735884549822082,3.3926240764641276,-1.9397848028534745,-0.17359081661539558,1.7195684462664924,0.5931578444334993,-2.5864885510146842,4.716520722245854,0.5770140463840813,-0.39433355745593346,0.28218681280978886,1.2261796568278496,2.260814891526167,0.4261384925974811,-0.8100110014681181,5.1050164418131985,-4.239962457181604,11.644243901259598,1.137545668035121,-0.9046620691475666,-1.850204028054788,1.2320136840572424,0.9490606607762009,-2.424257309280392,-1.6915603829379247,0.13784008362103656,2.4972888092341097,5.455662912731696,-0.7124349622809436,1.9062135615841294,-2.0854882951966007,1.5157210884857422,-2.7513937567776474,0.9927598144606964,2.2353808517064175,-0.16697606035069196,6.5167940658113706,-0.6271038123672074,-4.7890277084461355,0.9691531121914552,-3.618666492849688,1.1567874090317722,0.023376073115299385,-0.32491002956847803,2.928802557044305,-9.254285437045343,-2.905067499409053,1.8226091597149627,-2.68924035089858,10.5993283467123,0.7801019921621141,7.103190922271617,-1.9144506864366209,4.196979989788864,1.3183294893044992,2.3091084497862053,-8.000654673436813,2.346728927310408,4.378420126115771,5.95243079988375,-3.162360562199024,-2.195670807381888,2.3162915190730295,1.2847576669891478,1.3010623390307048,1.4917395480043119,-2.1994713666989294,-2.9704943707421143,3.5302896775792107,3.35271323299725,-0.7047497923047804,3.7282210297431995,-7.498667519336987,-2.497596247261977,-2.211739366247778,-4.169912537655829,-0.11886337643893377,-5.614616320893565,-5.685167605578307,-3.668597339741111,-0.6072196679354818,-0.28421221876474567,1.6633246182528618,-0.007827465214735319,-3.1044793232413235,3.2395745427338154,-4.285896611204583,-3.940702271019272,3.136809588632496,-0.07478994957586355,1.7770893392202471,3.2494167223404307,-2.0067750778547806,-0.6478466330681336,1.8951281339322263,-1.5053357388199993,2.911716732802656,4.085333665382437,-2.1837676331042184,-0.8120695168039122,-4.414215581037692,1.022955021285938,-2.8685264072469003,1.1848905314882212,-1.5297533028212271,-4.925690915899563,13.718976022279225,1.0294396928870855,0.15638790348282186,1.323686034472485,-2.089357923693357,3.788387891359732,3.0737693762775846,3.5758743568101345,1.0187459468485969,1.5389898824790391,3.060541167788292,-0.7061681301016172,-0.24466992299999293,-2.8763582596586676,-1.5564966201887371,3.2488805135853975,-3.5659712096997644,-0.9745513218035589,-0.06897183263163603,2.39918143071894,0.9007102877525107,1.7249855508216938,-1.9853375605879908,5.180206853742861,-0.39685806534862783,0.07736526074005318,0.9653834342762644,2.8643719999963424,-7.505475267739991,7.4071249953565514,-1.1324002729582199,3.9259911574364788,2.2200729135984387,-0.25327402326332515,2.437565385861041,0.4833508521037998,-2.5097466660071586,-2.3047425545528677,-0.5619647743119496,1.579123595888109,-3.46875859031618,4.85653996799981,2.892963353033846,-0.6184845709656198,-4.5468747164171806,-4.15507907855318,4.212679323247011,1.2041169624267896,2.6792078999587225,-0.3654471759099717,5.322305162075278,3.0513393735359746,-1.0715343510368651,0.008364254146784211,-2.5634758337037042,-0.9355934852243794,-1.7917402042061288,2.208997613509508,-0.9499224675043793,1.2921878712982462,-3.9875714469905814,-0.09614108800822589,-2.3830825567137914,0.14263688928360613,-8.442780281515107,0.5239522703899667,0.3740607193195235,-0.8273629992115428,-2.209758806035599,1.1800291481460428,1.89160222506915,3.3486632831544796,4.631446538246093,1.8919811005678033,1.2896221174534008,1.3575009218383136,0.29134328776029905,-6.065130277828649,-2.0905999155586197,-0.7467693616540696,1.9927830595312856,-1.8544101807587112,3.3099393920889937,-0.7146744828308154,-1.2297867790784696,-1.6014633452027782,-6.389146915970019,-2.5376449773651966,0.9022562678589774,-1.2719133839608185,1.5818901569032233,2.689384922211566,0.9063688020836875,-0.02739454309297689,2.1242088239306516,-1.139489316870713,1.050840115267712,-0.617912153757882,-5.905568838587321,-1.8502618382773186,-4.786455201977507,6.859029373946588,1.7971806051370511,1.4995707181969933,-2.207960931174242,-0.9887113916282081,1.8317692924652358,-2.114174204405833,1.7560086009547375,-4.932586697364876,4.281218247264815,-8.273588313691281,1.3712598519521073,-0.41130685604492473,-1.9986305092674852,2.6802363580363577,1.5190325878310644,-4.843120900106719,-1.2840687799811883,-0.16253477998273658,5.85873684790265,3.487801936748402,-1.7335542052110502,-2.4408346405947072,1.1272949553763378,-2.8663888464779763,2.4450206616622934,-3.194533340127137,1.1714955282902977,3.9921396286526485,-2.7943648890292856,2.0661166161903113,-0.009005113341276134,0.0589897440614213,0.7992662929790216,-1.0782010063002043,-0.6096130048966686,0.9957785042149486,-6.009439693129505,-1.4334333747319123,1.759484480435184,-1.1330408089057242,0.6808396855307813,0.7042828857760238,-1.5252774521736028,-1.3637229744489963,0.47168380310651026,6.166777529587907,-2.529893318538923,1.8404908805818385,0.6826278179506765,-0.7371680451453418,-0.39705222921955546,1.8034068842924382,3.3263686541560133,1.043990310516923,0.0011574639725291033,0.9367142025249179,0.524084878741401,-1.2810807972269986,16.225209944198543,4.525383026736831,-0.5564765861003615,2.8175106762703543,-0.7574511016436507,-2.250668722002107,-0.09801720554658779]};</script>
+<script>
+{
+const { P } = SIM;
+const V = SIM.vec;
+const $ = (id) => document.getElementById(id);
+const AI = SIM.makePolicy(ASSETS.theta);
+const AIL = SIM.makePolicy(ASSETS.theta_orbit, 27);
+const PO = SIM.PO;
+
+// ---------------- state ----------------
+let diff = 1, mode = "assist", ghostOn = true, seed = newSeed(), autopilot = false, mission = "land";
+let pitchCmd = 0, yawCmd = 0, prograde = false, proTouch = false;
+let player = null, ghost = null, prev = null, running = false, paused = false, acc = 0, warp = 1;
+let thr = 0, stick = [0, 0], retro = false, mainCam = "chase";
+let trail = [], gtrail = [], camHalf = 3000, ended = false, endTimer = 0;
+const keys = new Set();
+function newSeed() { return (Math.random() * 2 ** 31) | 0; }
+const bestKey = (d) => mission === "launch" ? "launcher-best" : "lander-best-" + d;
+function best(d) { try { return JSON.parse(localStorage.getItem(bestKey(d))); } catch { return null; } }
+function saveBest(d, v) { try { localStorage.setItem(bestKey(d), JSON.stringify(v)); } catch {} }
+// mission-dependent pieces
+const L = () => mission === "launch";
+const newState = () => L() ? SIM.resetLaunch(seed) : SIM.reset(seed, diff);
+const stepS = (s, u) => L() ? SIM.stepLaunch(s, u) : SIM.step(s, u);
+const aiAct = (s) => L() ? AIL(SIM.observeLaunch(s)) : AI(SIM.observe(s));
+
+// ---------------- UI wiring ----------------
+const press = (group, attr, val) => group.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset[attr] === String(val))));
+function setDiff(d) { diff = +d; press($("diff"), "d", String(diff)); seed = newSeed(); showBrief(); }
+function setMission(x) { mission = x; press($("mission"), "x", mission); $("diff").style.display = L() ? "none" : ""; seed = newSeed(); updateKeys(); setLabels(); showBrief(); }
+$("diff").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) setDiff(b.dataset.d); });
+$("bPick").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; if (b.dataset.x) setMission(b.dataset.x); else setDiff(b.dataset.d); });
+$("mission").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) setMission(b.dataset.x); });
+$("mode").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; mode = b.dataset.m; press($("mode"), "m", mode); updateKeys(); if (!running) showBrief(); });
+$("ghostBtn").addEventListener("click", () => { ghostOn = !ghostOn; $("ghostBtn").textContent = "AI ghost: " + (ghostOn ? "on" : "off"); $("ghostBtn").setAttribute("aria-pressed", String(ghostOn)); });
+$("newBtn").addEventListener("click", () => { seed = newSeed(); showBrief(); });
+$("new2Btn").addEventListener("click", () => { seed = newSeed(); showBrief(); });
+$("flyBtn").addEventListener("click", () => start(false));
+$("aiBtn").addEventListener("click", () => start(true));
+$("retryBtn").addEventListener("click", () => start(false));
+$("ai2Btn").addEventListener("click", () => start(true));
+$("camSwap").addEventListener("click", swapCam);
+$("pauseBtn").addEventListener("click", togglePause);
+$("warp").addEventListener("click", () => { warp = warp >= 8 ? 1 : warp * 2; });
+let retroTouch = false;
+$("retroBtn").addEventListener("pointerdown", (e) => { e.preventDefault(); retroTouch = true; });
+for (const ev of ["pointerup", "pointercancel", "pointerleave"]) $("retroBtn").addEventListener(ev, () => { retroTouch = false; });
+$("proBtn").addEventListener("pointerdown", (e) => { e.preventDefault(); proTouch = true; });
+for (const ev of ["pointerup", "pointercancel", "pointerleave"]) $("proBtn").addEventListener(ev, () => { proTouch = false; });
+function swapCam() { mainCam = mainCam === "chase" ? "onboard" : "chase"; $("camSwap").textContent = "View: " + mainCam; $("camBox").querySelector("b").textContent = mainCam === "chase" ? "ONBOARD" : "CHASE"; }
+function togglePause() { if (!running) return; paused = !paused; $("pauseBtn").textContent = paused ? "Resume" : "Pause"; }
+function updateKeys() {
+  $("keySteer").textContent = mode !== "assist" ? "tilt the engine about the rocket's own x and y axes"
+    : L() ? "← → pitch back / over toward the horizon, ↑ ↓ yaw (the setting holds)" : "lean the rocket (x and y on the radar)";
+  $("keyRetro").style.display = mode === "assist" ? "" : "none";
+  $("keyRetroTxt").textContent = L() ? "hold to point along your velocity (prograde)" : "hold to point against your motion";
+  const coarse = matchMedia("(pointer:coarse)").matches;
+  $("retroBtn").hidden = !(coarse && mode === "assist" && !L());
+  $("proBtn").hidden = !(coarse && mode === "assist" && L());
+}
+function setLabels() {
+  const lab = L() ? ["Climb rate", "Ground speed", "Apogee", "Perigee", "Eccentricity", "Orbital speed reached"]
+                  : ["Falling at", "Sideways", "To the pad", "Nose from vertical", "Spin", "Stopping effort needed"];
+  ["lVd", "lVh", "lD", "lTilt", "lW", "lStop"].forEach((id, i) => { $(id).textContent = lab[i]; });
+  $("radarT").textContent = L() ? "ATTITUDE, IN THE ORBIT PLANE" : "RADAR, TOP DOWN";
+}
+updateKeys();
+
+const DIFF_TEXT = {
+  0: "Hop: you start about 1 km up, upright, drifting a little. Good for learning the controls.",
+  0.5: "Descent: about 5 km up, tipped 65–90° over, with real sideways drift. You'll need to straighten up and steer.",
+  1: "Full mission: about 10 km up in space, nose pointed at the planet, up to 40 m/s of drift and a pad that may be 2–3 km away. This is the start the agent was trained to master.",
+};
+const GOALS = {
+  land: ["<b>Upright:</b> engine within 10° of pointing at the ground", "<b>Slow:</b> touchdown speed under 2.5 m/s",
+         "<b>On the pad:</b> within 25 m of its centre", "<b>Not spinning:</b> under 0.2 rad/s"],
+  launch: ["<b>Perigee</b> (lowest point of the orbit) at least 2 km up", "<b>Apogee</b> (highest point) at most 4 km up",
+           "<b>In the target plane:</b> within 2° of the plane over the pad toward +x", "<b>When:</b> at the end of the 200 s window, engine off or on"],
+};
+const CATCH = {
+  land: "<b>The catch:</b> you steer by tilting the engine, so <b>you can only turn while the engine is firing</b>. If your nose points at the planet, any thrust pushes you toward it.",
+  launch: "<b>The catch:</b> you can only turn while the engine burns, and the orbit is only as good as the burn that finishes it. Climb, pitch over toward the horizon, cut the engine when the apogee reads about 3 km, coast up, then burn along the horizon at the top until the perigee comes up to match. Circular speed 3 km up is " + PO.v_circ.toFixed(0) + " m/s.",
+};
+function showBrief() {
+  running = false; $("result").classList.remove("on");
+  $("bT").textContent = L() ? "Reach orbit" : "Land on the pad";
+  $("bPick").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.x ? b.dataset.x === mission : +b.dataset.d === diff)));
+  $("bDiff").style.display = L() ? "none" : "";
+  $("bDesc").textContent = L() ? "You start on the pad, upright, with 470–500 kg of propellant. The rocket's thrust-to-weight is about 3.5, so it leaps off the pad at full throttle." : DIFF_TEXT[diff];
+  $("bGoals").innerHTML = GOALS[mission].map((g) => `<li>${g}</li>`).join("");
+  $("bCatch").innerHTML = CATCH[mission];
+  const b = best(diff);
+  $("bMode").textContent = (mode !== "assist" ? "Raw gimbal: the agent's exact controls, which is hard. " : L() ? "Assisted steering: you set a pitch angle, an autopilot works the gimbal. " : "Assisted steering: you lean, an autopilot works the gimbal. ") +
+    `Start #${seed}.` + (b ? ` Your best here: ${b.R.toFixed(0)} points.` : "");
+  $("brief").classList.add("on");
+  player = newState(); ghost = null; prev = null; trail = []; gtrail = []; ended = false;
+  camHalf = Math.min(3000, Math.max(40, 1.1 * SIM.altitude(player.r) + 30));
+  draw(0);
+}
+
+function start(ai) {
+  autopilot = ai;
+  player = newState(); ghost = newState(); prev = clone(player);
+  thr = 0; stick = [0, 0]; retro = false; pitchCmd = 0; yawCmd = 0; prograde = false; warp = 1; acc = 0; trail = []; gtrail = []; ended = false; paused = false;
+  camHalf = Math.min(3000, Math.max(40, 1.1 * SIM.altitude(player.r) + 30));
+  $("brief").classList.remove("on"); $("result").classList.remove("on");
+  $("pauseBtn").textContent = "Pause"; running = true;
+  hint(L() ? (ai ? "The trained launch AI is flying. Watch its pitch-over, the coast, and the burn at the top." :
+                   "Z for full throttle, then → to pitch over toward the horizon. Watch the apogee.") :
+       ai ? "The trained AI is flying. Watch when it lights the engine and when it flips." :
+       diff > 0.6 ? "You're nose-down. The engine only steers while it burns, so plan the flip." : "Throttle with W/S, lean with the arrow keys.", 5000);
+}
+const clone = (s) => JSON.parse(JSON.stringify(s));
+
+// ---------------- input ----------------
+addEventListener("keydown", (e) => {
+  const k = e.key;
+  if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(k)) e.preventDefault();
+  if (k === "Enter") { if ($("brief").classList.contains("on") || $("result").classList.contains("on")) { e.preventDefault(); start(false); } return; }
+  if (k === " ") { togglePause(); return; }
+  if (k === "c" || k === "C") swapCam();
+  if (k === "t" || k === "T") { warp = warp >= 8 ? 1 : warp * 2; }
+  if (k === "z" || k === "Z") thr = 1;
+  if (k === "x" || k === "X") thr = 0;
+  keys.add(k.length === 1 ? k.toLowerCase() : k);
+});
+addEventListener("keyup", (e) => keys.delete(e.key.length === 1 ? e.key.toLowerCase() : e.key));
+addEventListener("blur", () => keys.clear());
+
+// touch: joystick (left half) and throttle slider (right edge)
+const stage = $("stage");
+let joy = null, slide = null;
+stage.addEventListener("pointerdown", (e) => {
+  if (e.pointerType === "mouse" || e.target.closest("button,.inset")) return;
+  const r = stage.getBoundingClientRect(), x = e.clientX - r.left;
+  if (x > r.width * 0.8) slide = { id: e.pointerId };
+  else { joy = { id: e.pointerId, x0: e.clientX, y0: e.clientY }; const ring = $("joyRing"); ring.style.left = (e.clientX - r.left) + "px"; ring.style.top = (e.clientY - r.top) + "px"; ring.style.display = "block"; }
+  try { stage.setPointerCapture(e.pointerId); } catch {} onMove(e);
+});
+stage.addEventListener("pointermove", onMove);
+const endTouch = (e) => { if (joy && joy.id === e.pointerId) { joy = null; stick = [0, 0]; $("joyRing").style.display = "none"; } if (slide && slide.id === e.pointerId) slide = null; };
+stage.addEventListener("pointerup", endTouch); stage.addEventListener("pointercancel", endTouch);
+function onMove(e) {
+  const r = stage.getBoundingClientRect();
+  if (slide && slide.id === e.pointerId) thr = V.clip(1 - (e.clientY - r.top - 40) / (r.height - 80), 0, 1);
+  if (joy && joy.id === e.pointerId) { const R0 = 60; stick = [V.clip((e.clientX - joy.x0) / R0, -1, 1), V.clip(-(e.clientY - joy.y0) / R0, -1, 1)];
+    $("joyKnob").style.transform = `translate(${stick[0] * 38}px, ${-stick[1] * 38}px)`; }
+}
+
+function readControls(dtReal) {
+  if (keys.has("w")) thr = Math.min(1, thr + 0.9 * dtReal);
+  if (keys.has("s")) thr = Math.max(0, thr - 0.9 * dtReal);
+  if (L() && mode === "assist") {         // launch: arrows move a pitch / yaw setting that holds
+    const tx = joy ? stick[0] : (keys.has("ArrowRight") ? 1 : 0) - (keys.has("ArrowLeft") ? 1 : 0);
+    const ty = joy ? stick[1] : (keys.has("ArrowUp") ? 1 : 0) - (keys.has("ArrowDown") ? 1 : 0);
+    pitchCmd = V.clip(pitchCmd + 30 * tx * dtReal, -20, 120);
+    yawCmd = V.clip(yawCmd + 12 * ty * dtReal, -30, 30);
+    prograde = keys.has("r") || proTouch;
+    return;
+  }
+  if (!joy) {
+    const tx = (keys.has("ArrowRight") ? 1 : 0) - (keys.has("ArrowLeft") ? 1 : 0);
+    const ty = (keys.has("ArrowUp") ? 1 : 0) - (keys.has("ArrowDown") ? 1 : 0);
+    const a = 1 - Math.exp(-dtReal * 10);
+    stick = [stick[0] + (tx - stick[0]) * a, stick[1] + (ty - stick[1]) * a];
+  }
+  retro = keys.has("r") || retroTouch;
+}
+
+// the player's action for one physics step
+const D2R = Math.PI / 180;
+function launchFrame(r) {          // local up, along-track (n* x u) and cross-track
+  const u = SIM.up(r), east = V.unit(V.cross(PO.n_target, u));
+  return [u, east, V.cross(u, east)];
+}
+function playerAction(s) {
+  if (autopilot) return aiAct(s);
+  if (mode === "raw") return [thr, stick[0], stick[1]];
+  if (L()) {
+    const [u, east, north] = launchFrame(s.r);
+    let bDes = V.add(V.mul(u, Math.cos(pitchCmd * D2R)), V.mul(V.add(V.mul(east, Math.cos(yawCmd * D2R)), V.mul(north, Math.sin(yawCmd * D2R))), Math.sin(pitchCmd * D2R)));
+    if (prograde && V.norm(s.v) > 5) bDes = V.unit(s.v);
+    const [gx, gy, ang] = SIM.gimbalFor(s, bDes, thr);
+    if (ang > 0.3 && thr < 0.05 && s.t > 2) hint("Throttle up a little to turn: the engine tilt only steers while it burns.", 2500);
+    return [thr, gx, gy];
+  }
+  const u = SIM.up(s.r);
+  const ex = V.unit(V.sub([1, 0, 0], V.mul(u, u[0])));
+  const ey = V.cross(u, ex);
+  let bDes = V.unit(V.add(u, V.mul(V.add(V.mul(ex, stick[0]), V.mul(ey, stick[1])), Math.tan(35 * Math.PI / 180))));
+  if (retro && V.norm(s.v) > 0.5) {
+    let r = V.mul(V.unit(s.v), -1);
+    const c = V.dot(r, u);
+    if (c < Math.cos(70 * Math.PI / 180)) {     // keep it within 70 degrees of straight up
+      const h = V.unit(V.sub(r, V.mul(u, c)));
+      r = V.add(V.mul(u, Math.cos(70 * Math.PI / 180)), V.mul(h, Math.sin(70 * Math.PI / 180)));
+    }
+    bDes = r;
+  }
+  const [gx, gy, ang] = SIM.gimbalFor(s, bDes, thr);
+  if (ang > 0.5 && thr < 0.08 && s.t > 2) hint("Throttle up to turn: the engine tilt only steers while it burns.", 2500);
+  return [thr, gx, gy];
+}
+
+// ---------------- main loop ----------------
+let last = performance.now();
+function frame(now) {
+  const dtReal = Math.min(0.1, (now - last) / 1000); last = now;
+  if (running && !paused) {
+    readControls(dtReal);
+    if (!L() && warp > 1 && SIM.altitude(player.r) < 600) { warp = 1; hint("Time warp off below 600 m.", 2000); }
+    acc += dtReal * warp;
+    let n = 0;
+    while (acc >= P.dt && n < 40) {
+      if (!player.alive) break;
+      prev = clone(player);
+      stepS(player, playerAction(player));
+      if (ghost && ghost.alive) stepS(ghost, aiAct(ghost));
+      if (Math.round(player.t / P.dt) % 3 === 0) { trail.push(map2(player.r)); if (ghost && ghost.alive) gtrail.push(map2(ghost.r)); }
+      acc -= P.dt; n++;
+    }
+    if (!player.alive && !ended) { ended = true; endTimer = now; }
+    if (ended && now - endTimer > 1600) finish();
+  }
+  const alpha = running && player.alive ? V.clip(acc / P.dt, 0, 1) : 1;
+  draw(alpha, dtReal);
+  requestAnimationFrame(frame);
+}
+
+function finishLaunch() {
+  running = false;
+  while (ghost && ghost.alive) SIM.stepLaunch(ghost, aiAct(ghost));
+  const me = SIM.scoreLaunch(player), ai = ghost ? SIM.scoreLaunch(ghost) : null;
+  const vd = launchVerdict(player, me);
+  $("rVerdict").textContent = (autopilot ? "AI: " : "") + vd[0];
+  $("rVerdict").className = "verdict " + (vd[1] ? "good" : "bad");
+  const km = (h) => !Number.isFinite(h) ? "escape" : (h / 1000).toFixed(2) + " km";
+  const rows = [
+    ["Perigee", (m) => km(m.hp), (m) => m.hp >= PO.h_peri_min, "≥ 2 km"],
+    ["Apogee", (m) => km(m.ha), (m) => m.ha <= PO.h_apo_max, "≤ 4 km"],
+    ["Eccentricity", (m) => Math.min(m.e, 9.99).toFixed(3), () => null, "0 = circle"],
+    ["Off the target plane", (m) => (m.incl / D2R).toFixed(2) + "°", (m) => m.incl <= PO.incl_max, "≤ 2°"],
+    ["Fuel used", (m, s) => s.fuel.toFixed(0) + " kg", () => null, "~500 kg tank"],
+    ["Score (agent's reward)", (m) => m.R.toFixed(1), () => null, "higher is better"],
+  ];
+  const cell = (m, s, f, ok) => { const o = ok(m); return `<td class="num ${o === true ? "ok" : o === false ? "bad" : ""}">${f(m, s)}</td>`; };
+  $("rAiH").textContent = autopilot ? "AI (again)" : "AI on this start";
+  $("rBody").innerHTML = rows.map(([lab, f, ok, lim]) => `<tr><td>${lab}</td>${cell(me, player, f, ok)}${ai ? cell(ai, ghost, f, ok) : "<td>–</td>"}<td class="num">${lim}</td></tr>`).join("");
+  let note = "";
+  if (!autopilot) {
+    const b = best(diff);
+    if (!b || me.R > b.R) { saveBest(diff, { R: me.R }); note = b ? `New personal best (was ${b.R.toFixed(0)}).` : "First launch recorded."; }
+    else note = `Your best: ${b.R.toFixed(0)} points.`;
+    if (ai) note += me.R > ai.R ? " You beat the AI on this start!" : ` The AI scored ${ai.R.toFixed(0)}.`;
+  }
+  $("rNote").textContent = note + ` Start #${seed}.`;
+  $("result").classList.add("on");
+}
+function launchVerdict(s, m) {
+  if (s.outcome === 1) return [`Crashed back onto the planet at ${s.tEnd.toFixed(0)} s`, false];
+  if (s.outcome === 2) return ["Escaped: far too much energy", false];
+  if (m.orbit) return [`In orbit: ${(m.hp / 1000).toFixed(2)} × ${(m.ha / 1000).toFixed(2)} km, e = ${m.e.toFixed(3)}`, true];
+  if (m.hp < 0) return [`Sub-orbital: this path comes back down (perigee ${(m.hp / 1000).toFixed(1)} km)`, false];
+  if (m.incl > PO.incl_max) return [`In orbit, but ${(m.incl / D2R).toFixed(1)}° off the target plane`, false];
+  return [`Orbit outside the band: ${(m.hp / 1000).toFixed(2)} × ${Number.isFinite(m.ha) ? (m.ha / 1000).toFixed(2) : "∞"} km`, false];
+}
+function finish() {
+  if (L()) return finishLaunch();
+  running = false;
+  while (ghost && ghost.alive) SIM.step(ghost, AI(SIM.observe(ghost)));
+  const me = SIM.score(player), ai = ghost ? SIM.score(ghost) : null;
+  const vd = verdict(player, me);
+  $("rVerdict").textContent = (autopilot ? "AI: " : "") + vd[0];
+  $("rVerdict").className = "verdict " + (vd[1] ? "good" : "bad");
+  const rows = [
+    ["Touchdown speed", (m) => m.speed.toFixed(2) + " m/s", (m) => m.speed < P.v_safe, "< 2.5"],
+    ["From pad centre", (m) => fmtDist(m.d), (m) => m.d < P.pad_radius, "< 25 m"],
+    ["Nose from vertical", (m) => (m.tilt * 180 / Math.PI).toFixed(1) + "°", (m) => m.tilt < P.tilt_safe, "< 10°"],
+    ["Spin", (m) => m.wmag.toFixed(2) + " rad/s", (m) => m.wmag < P.w_safe, "< 0.2"],
+    ["Fuel used", (m, s) => s.fuel.toFixed(0) + " kg", () => null, "500 kg tank"],
+    ["Flight time", (m, s) => s.tEnd.toFixed(1) + " s", () => null, "160 s"],
+    ["Score (agent's reward)", (m) => m.R.toFixed(1), () => null, "≈180 max"],
+  ];
+  const cell = (m, s, f, ok) => { const o = ok(m); return `<td class="num ${o === true ? "ok" : o === false ? "bad" : ""}">${f(m, s)}</td>`; };
+  $("rAiH").textContent = autopilot ? "AI (again)" : "AI on this start";
+  $("rBody").innerHTML = rows.map(([lab, f, ok, lim]) => `<tr><td>${lab}</td>${cell(me, player, f, ok)}${ai ? cell(ai, ghost, f, ok) : "<td>–</td>"}<td class="num">${lim}</td></tr>`).join("");
+  let note = "";
+  if (!autopilot) {
+    const b = best(diff);
+    if (!b || me.R > b.R) { saveBest(diff, { R: me.R }); note = b ? `New personal best for this difficulty (was ${b.R.toFixed(0)}).` : "First flight at this difficulty recorded."; }
+    else note = `Your best here: ${b.R.toFixed(0)} points.`;
+    if (ai) note += ai.landed ? (me.R > ai.R ? " You beat the AI on this start!" : ` The AI scored ${ai.R.toFixed(0)}.`) : " The AI didn't land this one either.";
+  }
+  $("rNote").textContent = note + ` Start #${seed}.`;
+  $("result").classList.add("on");
+}
+const fmtDist = (d) => d >= 1000 ? (d / 1000).toFixed(2) + " km" : d.toFixed(1) + " m";
+function verdict(s, m) {
+  if (m.landed) return [`Landed: ${m.speed.toFixed(1)} m/s, ${m.d.toFixed(1)} m from centre`, true];
+  if (s.outcome === 0) return [`Out of time, still ${SIM.altitude(s.r).toFixed(0)} m up`, false];
+  if (s.outcome === 2) return ["Flew away", false];
+  if (m.speed > 2 * P.v_safe) return [`Crashed at ${m.speed.toFixed(0)} m/s` + (m.d >= P.pad_radius ? `, ${fmtDist(m.d)} from the pad` : ""), false];
+  const why = [];
+  if (m.speed >= P.v_safe) why.push(`too fast (${m.speed.toFixed(1)} m/s)`);
+  if (m.tilt >= P.tilt_safe) why.push(`tipped ${(m.tilt * 180 / Math.PI).toFixed(0)}°`);
+  if (m.d >= P.pad_radius) why.push(`missed the pad by ${fmtDist(m.d - P.pad_radius)}`);
+  if (m.wmag >= P.w_safe) why.push("spinning");
+  return ["Failed: " + why.join(", "), false];
+}
+
+let hintTimer = 0;
+function hint(text, ms) { $("hint").textContent = text; $("hint").classList.add("on"); clearTimeout(hintTimer); hintTimer = setTimeout(() => $("hint").classList.remove("on"), ms); }
+
+// ---------------- 2D mapping: side view along world x, altitude preserved ----------------
+function map2(r) { const rad = V.norm(r); return [r[0], (r[2] < 0 ? -1 : 1) * Math.sqrt(Math.max(rad * rad - r[0] * r[0], 0))]; }
+function axis2(s) {           // body axis projected into the side view
+  const r = s.r, rad = V.norm(r), u3 = V.mul(r, 1 / rad);
+  let t3 = V.sub([1, 0, 0], V.mul(u3, u3[0])); const tn = V.norm(t3); t3 = tn > 1e-12 ? V.mul(t3, 1 / tn) : [1, 0, 0];
+  const b = SIM.bodyZ(s.q), bu = V.dot(b, u3), bt = V.dot(b, t3);
+  const [sx, zz] = map2(r), u2 = [sx / rad, zz / rad], t2 = [zz / rad, -sx / rad];
+  const v = [bt * t2[0] + bu * u2[0], bt * t2[1] + bu * u2[1]], n = Math.hypot(v[0], v[1]) || 1;
+  return [v[0] / n, v[1] / n];
+}
+const lerp = (a, b, t) => a + (b - a) * t;
+function interp(a, b, t) {
+  if (!a) return b;
+  const q = [0, 1, 2, 3].map((i) => lerp(a.q[i], b.q[i], t)), qn = Math.hypot(...q);
+  return { ...b, r: [0, 1, 2].map((i) => lerp(a.r[i], b.r[i], t)), v: [0, 1, 2].map((i) => lerp(a.v[i], b.v[i], t)), q: q.map((c) => c / qn) };
+}
+
+// ---------------- drawing ----------------
+const view = $("view"), vctx = view.getContext("2d");
+const pcv = $("planetCv"), pctx = pcv.getContext("2d");
+const rcv = $("radarCv"), rctx = rcv.getContext("2d");
+const ccv = $("camCv"), cctx = ccv.getContext("2d");
+function fit(cv) {
+  const d = Math.min(devicePixelRatio || 1, 2), w = cv.clientWidth, h = cv.clientHeight;
+  if (cv.width !== Math.round(w * d) || cv.height !== Math.round(h * d)) { cv.width = Math.round(w * d); cv.height = Math.round(h * d); }
+  return [cv.width, cv.height, d];
+}
+const starsBg = Array.from({ length: 220 }, (_, i) => [(Math.sin(i * 12.9898) * 43758.5453) % 1, (Math.sin(i * 78.233) * 12345.678) % 1, 0.3 + ((i * 37) % 10) / 14]).map(([a, b, c]) => [Math.abs(a), Math.abs(b), c]);
+
+function drawRocket(ctx, x, y, ax, scale, throttle, t, alpha = 1) {
+  const ux = ax[0], uy = ax[1], px = uy, py = -ux;
+  const T = ([a, b]) => [x + scale * (a * px + b * ux), y - scale * (a * py + b * uy)];
+  ctx.globalAlpha = alpha;
+  if (throttle > 0.02) {
+    const L = (3 + 13 * throttle) * (1 + 0.12 * Math.sin(37 * t + performance.now() / 40) + 0.06 * Math.sin(91 * t));
+    poly(ctx, [[-0.72, 0.35], [0.72, 0.35], [1.2, 0.35 - 0.45 * L], [0, 0.35 - L], [-1.2, 0.35 - 0.45 * L]].map(T), "#ff7a1a");
+    poly(ctx, [[-0.45, 0.35], [0.45, 0.35], [0, 0.35 - 0.4 * L]].map(T), "#fff3b0");
+  }
+  for (const [pts, col] of ASSETS.sil) poly(ctx, pts.map(T), col, "#111");
+  ctx.globalAlpha = 1;
+}
+function poly(ctx, pts, fill, stroke) {
+  ctx.beginPath(); pts.forEach(([a, b], i) => (i ? ctx.lineTo(a, b) : ctx.moveTo(a, b))); ctx.closePath();
+  ctx.fillStyle = fill; ctx.fill(); if (stroke) { ctx.lineWidth = 0.6; ctx.strokeStyle = stroke; ctx.stroke(); }
+}
+
+function drawChase(ctx, W, H, s, g, dt) {
+  const [x, z] = map2(s.r), alt = Math.max(SIM.altitude(s.r), 0);
+  const target = V.clip(1.1 * alt + 30, 40, L() ? 3600 : 3000);
+  camHalf += (target - camHalf) * (1 - Math.exp(-(dt || 0.016) * 3));
+  const half = camHalf, k = (H / 2) / half;           // pixels per metre
+  const ax = axis2(s), zg = Math.sqrt(Math.max(P.R_p ** 2 - x * x, 0));
+  let cz = alt < half ? Math.max(z + 7 * ax[1], zg + 0.75 * half - 5) : z, cx = x;
+  if (L()) {                     // launch: keep the ground in frame by moving along local up
+    const rad = Math.hypot(x, z), lift = alt < half ? Math.max(0, 0.75 * half - 5 - alt) : 0;
+    cx = x + lift * x / rad; cz = z + lift * z / rad;
+  }
+  const sx = (X) => W / 2 + (X - cx) * k, sy = (Z) => H / 2 - (Z - cz) * k;
+  ctx.fillStyle = "#05060c"; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = "#fff";
+  for (const [a, b, c] of starsBg) { ctx.globalAlpha = 0.25 + 0.5 * c; ctx.fillRect(((a * W - cx * k * 0.002) % W + W) % W, ((b * H + cz * k * 0.002) % H + H) % H, c * 1.6, c * 1.6); }
+  ctx.globalAlpha = 1;
+  // ground: the planet's circle sampled across the view
+  if (L()) { ctx.fillStyle = "#b5764a"; ctx.beginPath(); ctx.arc(sx(0), sy(0), P.R_p * k, 0, 2 * Math.PI); ctx.fill(); }
+  else {
+    const pts = []; for (let i = 0; i <= 80; i++) { const X = cx - 1.6 * half * W / H + (3.2 * half * W / H) * i / 80; if (Math.abs(X) < P.R_p) pts.push([sx(X), sy(Math.sqrt(P.R_p ** 2 - X * X))]); }
+    if (pts.length) { pts.push([pts[pts.length - 1][0], H + 10], [pts[0][0], H + 10]); poly(ctx, pts, "#b5764a"); }
+  }
+  // pad
+  ctx.strokeStyle = "#9a9a9a"; ctx.lineWidth = Math.max(3, 0.8 * k); ctx.beginPath(); ctx.moveTo(sx(-25), sy(P.R_p) - 1); ctx.lineTo(sx(25), sy(P.R_p) - 1); ctx.stroke();
+  ctx.strokeStyle = "#ff5a5a"; ctx.lineWidth = 2; for (const e of [-25, 25]) { ctx.beginPath(); ctx.moveTo(sx(e), sy(P.R_p)); ctx.lineTo(sx(e), sy(P.R_p + 3)); ctx.stroke(); }
+  // trails
+  const line = (tr, col) => { if (tr.length < 2) return; ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.beginPath(); tr.forEach(([X, Z], i) => (i ? ctx.lineTo(sx(X), sy(Z)) : ctx.moveTo(sx(X), sy(Z)))); ctx.lineTo(sx(x), sy(z)); ctx.stroke(); };
+  if (g && ghostOn) { ctx.globalAlpha = 0.45; line(gtrail, "#c9a6ff"); ctx.globalAlpha = 1; }
+  line(trail, "#5fc4ff");
+  const scale = Math.max(1, 0.14 * half / P.length) * k;
+  if (g && ghostOn && !autopilot) { const [gx, gz] = map2(g.r); drawRocket(ctx, sx(gx), sy(gz), axis2(g), scale, g.alive ? g.thr : 0, g.t, 0.35); }
+  if (ended && (L() ? s.outcome === 1 : SIM.score(s).speed > 2 * P.v_safe)) boom(ctx, sx(x), sy(z), 0.5 * half * k);
+  else drawRocket(ctx, sx(x), sy(z), ax, scale, s.alive ? s.thr : 0, s.t);
+  // scale bar
+  const m = [10, 20, 50, 100, 200, 500, 1000, 2000][[10, 20, 50, 100, 200, 500, 1000, 2000].findIndex((v) => v * k > 70)] || 2000;
+  ctx.fillStyle = "#9aa1b8"; ctx.fillRect(W - 20 - m * k, H - 70, m * k, 2); ctx.font = `${12 * devicePixelRatio}px "Chakra Petch", sans-serif`; ctx.textAlign = "right";
+  ctx.fillText(m >= 1000 ? m / 1000 + " km" : m + " m", W - 20, H - 78);
+  if (scale / k > 1.01) ctx.fillText(`rocket drawn ${(scale / k).toFixed(0)}× size`, W - 20, H - 96);
+}
+function boom(ctx, x, y, size) {
+  const t = (performance.now() - endTimer) / 400, sz = size * Math.min(1, 0.4 + t);
+  for (const [f, c] of [[1, "#ff6a00"], [0.55, "#ffe27a"]]) poly(ctx, Array.from({ length: 22 }, (_, i) => { const a = i / 22 * 2 * Math.PI, r = (i % 2 ? 0.45 : 1) * (0.6 + 0.4 * Math.abs(Math.sin(i * 7.1))) * sz * f; return [x + r * Math.cos(a), y - r * Math.sin(a) - 0.3 * sz]; }), c);
+}
+
+function drawPlanet(ctx, W, H, s, g) {
+  ctx.clearRect(0, 0, W, H);
+  const k = W / (2 * (L() ? 1.45 : 1.9) * P.R_p), cx = W / 2, cy = H * (L() ? 0.5 : 0.62);
+  const T = ([X, Z]) => [cx + X * k, cy - Z * k];
+  ctx.fillStyle = "#b5764a"; ctx.beginPath(); ctx.arc(cx, cy, P.R_p * k, 0, 2 * Math.PI); ctx.fill();
+  const pd = T([0, P.R_p]); ctx.fillStyle = "#fff"; ctx.fillRect(pd[0] - 2, pd[1] - 4, 4, 4);
+  const line = (tr, col) => { ctx.strokeStyle = col; ctx.lineWidth = 1.2; ctx.beginPath(); tr.forEach((p, i) => { const [a, b] = T(p); i ? ctx.lineTo(a, b) : ctx.moveTo(a, b); }); ctx.stroke(); };
+  if (L()) {
+    ctx.setLineDash([3, 3]); ctx.strokeStyle = "#6ee78799"; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(cx, cy, PO.r_target * k, 0, 2 * Math.PI); ctx.stroke();
+    const path = conic(s.r, s.v); if (path.length > 1) { ctx.strokeStyle = "#ffffffaa"; line(path, "#ffffffaa"); }
+    ctx.setLineDash([]);
+  }
+  if (g && ghostOn) line(gtrail, "#c9a6ff88");
+  line(trail, "#5fc4ff");
+  const dot = (st, col) => { const p = T(map2(st.r)), a = axis2(st); ctx.fillStyle = col; ctx.beginPath(); ctx.arc(p[0], p[1], 3, 0, 7); ctx.fill(); ctx.strokeStyle = col; ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(p[0] + 9 * a[0], p[1] - 9 * a[1]); ctx.stroke(); };
+  if (g && ghostOn && !autopilot) dot(g, "#c9a6ff");
+  dot(s, "#fff");
+}
+
+// the Keplerian path through (r, v) for the next ~revolution, in side-view coordinates
+function conic(r, v) {
+  if (V.norm(v) < 1) return [];
+  const st = { r: r.slice(), v: v.slice() }, out = [map2(st.r)], dt = 2;
+  let a = SIM.vec.mul(st.r, -P.GM / V.norm(st.r) ** 3);
+  for (let i = 0; i < 400; i++) {
+    st.v = V.add(st.v, V.mul(a, dt / 2)); st.r = V.add(st.r, V.mul(st.v, dt));
+    a = V.mul(st.r, -P.GM / V.norm(st.r) ** 3); st.v = V.add(st.v, V.mul(a, dt / 2));
+    if (V.norm(st.r) < P.R_p || V.norm(st.r) > 3 * P.R_p) { out.push(map2(st.r)); break; }
+    if (i % 2 === 0) out.push(map2(st.r));
+  }
+  return out;
+}
+// launch: pitch display in the orbit plane (nose, commanded pitch, velocity)
+function drawAttitude(ctx, W, H, s, g) {
+  ctx.clearRect(0, 0, W, H);
+  const cx = W / 2, cy = H / 2 + 8, R = W / 2 - 18;
+  const [u, east] = launchFrame(s.r);
+  const ang = (vec) => Math.atan2(V.dot(vec, east), V.dot(vec, u));      // from local vertical toward along-track
+  const ray = (a, len, col, wdt, dash) => { ctx.setLineDash(dash || []); ctx.strokeStyle = col; ctx.lineWidth = wdt; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + len * Math.sin(a), cy - len * Math.cos(a)); ctx.stroke(); ctx.setLineDash([]); };
+  ctx.fillStyle = "#b5764a33"; ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI); ctx.fill();
+  ctx.strokeStyle = "#2b3352"; ctx.beginPath(); ctx.arc(cx, cy, R, 0, 2 * Math.PI); ctx.stroke();
+  ctx.strokeStyle = "#b5764a"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(cx - R, cy); ctx.lineTo(cx + R, cy); ctx.stroke();
+  ctx.fillStyle = "#6c7493"; ctx.font = `${10 * devicePixelRatio}px "Chakra Petch", sans-serif`; ctx.textAlign = "center";
+  ctx.fillText("up", cx, cy - R - 3); ctx.textAlign = "right"; ctx.fillText("horizon", cx + R, cy + 12 * devicePixelRatio);
+  const showSet = mode === "assist" && !autopilot;
+  if (showSet) ray(pitchCmd * D2R, R, "#ffffffaa", 1.5, [4, 3]);
+  if (V.norm(s.v) > 1) ray(ang(s.v), R * 0.8, "#5fc4ff", 2);
+  ray(ang(SIM.bodyZ(s.q)), R * 0.95, "#ff8a2a", 3);
+  ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(cx, cy, 3, 0, 7); ctx.fill();
+  ctx.textAlign = "left"; ctx.fillStyle = "#9aa1b8";
+  ctx.fillText("orange: nose · blue: velocity", 6, H - 6 - (showSet ? 12 * devicePixelRatio : 0));
+  if (showSet) ctx.fillText(`dashed: pitch set to ${pitchCmd.toFixed(0)}°`, 6, H - 6);
+}
+
+// radar: top-down, log scale so 25 m and 3 km both fit
+function drawRadar(ctx, W, H, s, g) {
+  if (L()) return drawAttitude(ctx, W, H, s, g);
+  ctx.clearRect(0, 0, W, H);
+  const R = W / 2 - 10, cx = W / 2, cy = H / 2 + 6, max = Math.log1p(5000 / 25);
+  const rad = (d) => R * Math.min(1, Math.log1p(d / 25) / max);
+  ctx.strokeStyle = "#2b3352"; ctx.fillStyle = "#6c7493"; ctx.font = `${10 * devicePixelRatio}px "Chakra Petch", sans-serif`; ctx.textAlign = "left";
+  for (const d of [25, 100, 500, 2000]) { ctx.beginPath(); ctx.arc(cx, cy, rad(d), 0, 7); ctx.stroke(); ctx.fillText(d >= 1000 ? d / 1000 + "k" : d, cx + rad(d) * 0.72, cy - rad(d) * 0.72); }
+  ctx.fillStyle = "#6b6b6b55"; ctx.beginPath(); ctx.arc(cx, cy, rad(25), 0, 7); ctx.fill();
+  const P2 = (st) => { const d = Math.hypot(st.r[0], st.r[1]), a = Math.atan2(st.r[1], st.r[0]); return [cx + rad(d) * Math.cos(a), cy - rad(d) * Math.sin(a)]; };
+  if (g && ghostOn && !autopilot) { const p = P2(g); ctx.fillStyle = "#c9a6ff"; ctx.beginPath(); ctx.arc(p[0], p[1], 3, 0, 7); ctx.fill(); }
+  const p = P2(s), u = SIM.up(s.r);
+  const vh = V.sub(s.v, V.mul(u, V.dot(s.v, u))), vn = Math.hypot(vh[0], vh[1]);
+  if (vn > 0.05) { const L = 10 + 14 * Math.log1p(vn); ctx.strokeStyle = "#5fc4ff"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(p[0] + L * vh[0] / vn, p[1] - L * vh[1] / vn); ctx.stroke(); }
+  const b = SIM.bodyZ(s.q), bh = V.sub(b, V.mul(u, V.dot(b, u)));
+  ctx.strokeStyle = "#ff8a2a"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(p[0] + 22 * bh[0], p[1] - 22 * bh[1]); ctx.stroke();
+  ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(p[0], p[1], 3.5, 0, 7); ctx.fill();
+  if (mode === "raw") {         // the rocket's own gimbal axes, so raw control is readable
+    for (const [ax, col] of [[SIM.bodyX(s.q), "#ff5a5a"], [V.cross(SIM.bodyZ(s.q), SIM.bodyX(s.q)), "#6ee787"]]) {
+      const h = V.sub(ax, V.mul(u, V.dot(ax, u))); ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(W - 26, H - 26); ctx.lineTo(W - 26 + 18 * h[0], H - 26 - 18 * h[1]); ctx.stroke();
+    }
+  }
+  ctx.fillStyle = "#9aa1b8"; ctx.fillText("blue: drift · orange: lean", 8, H - 8);
+}
+
+// onboard camera: a small ray tracer, same as the notebook's
+const CAM = ASSETS.cam, SUN = V.unit([0.55, 0.35, 0.76]);
+const STARS = Array.from({ length: 700 }, (_, i) => { const a = 2 * Math.PI * ((i * 0.618034) % 1), z = 1 - 2 * ((i + 0.5) / 700); const r = Math.sqrt(1 - z * z); return [r * Math.cos(a), r * Math.sin(a), z, 0.35 + 0.65 * ((i * 37) % 11) / 10]; });
+const TEX = []; { let sd = 42; const rnd = () => ((sd = (sd * 16807) % 2147483647) / 2147483647); for (const [lam, amp] of [[3000, .22], [900, .18], [250, .14], [70, .12], [20, .1], [6, .08], [2, .06]]) for (let j = 0; j < 4; j++) { const k = V.unit([rnd() - .5, rnd() - .5, rnd() - .5]); TEX.push([lam, amp * 0.8, k, rnd() * 6.283]); } }
+const camBuf = document.createElement("canvas"); camBuf.width = 176; camBuf.height = 132;
+const cbx = camBuf.getContext("2d"), img = cbx.createImageData(176, 132);
+const HW = ASSETS.mesh.map(([v, part]) => {           // hardware faces in camera coordinates (fixed to the rocket)
+  const rel = v.map((p) => V.sub(p, CAM.pos)), zf = rel.map((p) => V.dot(p, CAM.f));
+  const n = V.cross(V.sub(v[1], v[0]), V.sub(v[2], v[0])), cen = v.reduce((a, p) => V.add(a, V.mul(p, 1 / v.length)), [0, 0, 0]);
+  const nOut = V.dot(n, [cen[0], cen[1], 0]) < 0 ? V.mul(n, -1) : n;
+  return { rel, zf, part, n: V.unit(nOut), facing: V.dot(nOut, V.sub(CAM.pos, cen)) > 0 || part === "fin" || part === "leg", depth: zf.reduce((a, b) => a + b, 0) / zf.length };
+}).filter((f) => f.facing && Math.min(...f.zf) > 0.25).sort((a, b) => b.depth - a.depth);
+function renderOnboard(ctx, W, H, s) {
+  const Wb = 176, Hb = 132, tx = Math.tan(50 * Math.PI / 180), ty = tx * Hb / Wb;
+  const rot = (v) => SIM.qRotate(s.q, v), C = V.add(s.r, rot(CAM.pos)), f = rot(CAM.f), u = rot(CAM.u), rg = rot(CAM.r);
+  const cc = V.dot(C, C) - P.R_p ** 2, data = img.data;
+  const pad = 0.45 * P.pad_radius;
+  for (let j = 0; j < Hb; j++) for (let i = 0; i < Wb; i++) {
+    const px = (2 * i / (Wb - 1) - 1) * tx, py = (1 - 2 * j / (Hb - 1)) * ty;
+    let d = [f[0] + px * rg[0] + py * u[0], f[1] + px * rg[1] + py * u[1], f[2] + px * rg[2] + py * u[2]]; d = V.mul(d, 1 / V.norm(d));
+    const b = V.dot(d, C), disc = b * b - cc, o = 4 * (j * Wb + i);
+    let col = [0, 0, 0];
+    if (disc >= 0 && -b - Math.sqrt(disc) > 0) {
+      const t = -b - Math.sqrt(disc), Pw = V.add(C, V.mul(d, t)), foot = t * 2 * tx / Wb;
+      const lam = 0.18 + 0.82 * Math.max(0, V.dot(Pw, SUN) / P.R_p);
+      let tex = 0; for (const [L, a, k, ph] of TEX) { const w = V.clip(L / (6 * foot) - 0.5, 0, 1); if (w > 0) tex += a * w * Math.sin(2 * Math.PI * V.dot(Pw, k) / L + ph); }
+      col = [0.71 * (1 + tex), 0.463 * (1 + tex), 0.29 * (1 + tex)];
+      const rr = Math.hypot(Pw[0], Pw[1]);
+      if (rr < P.pad_radius && Pw[2] > 0) {
+        const mark = rr > P.pad_radius - 1.5 || (Math.abs(Math.abs(Pw[0]) - pad) < 0.8 && Math.abs(Pw[1]) < pad) || (Math.abs(Pw[0]) < pad && Math.abs(Pw[1]) < 0.8);
+        col = mark ? [0.95, 0.95, 0.95] : [0.45, 0.45, 0.47];
+      }
+      col = col.map((c) => c * lam);
+    }
+    data[o] = 255 * Math.min(1, col[0]); data[o + 1] = 255 * Math.min(1, col[1]); data[o + 2] = 255 * Math.min(1, col[2]); data[o + 3] = 255;
+  }
+  for (const [x, y, z, br] of STARS) {          // stars where the ray misses the planet
+    const dz = x * f[0] + y * f[1] + z * f[2]; if (dz < 0.2) continue;
+    const i = Math.round(((x * rg[0] + y * rg[1] + z * rg[2]) / dz / tx * 0.5 + 0.5) * (Wb - 1)), j = Math.round((0.5 - (x * u[0] + y * u[1] + z * u[2]) / dz / ty * 0.5) * (Hb - 1));
+    if (i < 0 || i >= Wb || j < 0 || j >= Hb) continue;
+    const o = 4 * (j * Wb + i); if (data[o] + data[o + 1] + data[o + 2] === 0) { data[o] = data[o + 1] = data[o + 2] = 255 * br; }
+  }
+  cbx.putImageData(img, 0, 0);
+  ctx.imageSmoothingEnabled = true; ctx.drawImage(camBuf, 0, 0, W, H);
+  const pr = (p) => [((V.dot(p, CAM.r) / V.dot(p, CAM.f)) / tx * 0.5 + 0.5) * W, (0.5 - (V.dot(p, CAM.u) / V.dot(p, CAM.f)) / ty * 0.5) * H];
+  if (s.alive && s.thr > 0.02) {
+    const L = (3 + 13 * s.thr) * (1 + 0.12 * Math.sin(performance.now() / 30));
+    const ring = (r0, z0) => Array.from({ length: 16 }, (_, i) => pr(V.sub([r0 * Math.cos(i * 0.3927), r0 * Math.sin(i * 0.3927), z0], CAM.pos)));
+    for (const [r0, r1, z1, c] of [[0.75, 1.5, -L, "#ff7a1acc"], [0.45, 0.2, -0.3 * L, "#fff3b0dd"]]) poly(ctx, hull([...ring(r0, 0.35), ...ring(r1, 0.35 + z1)]), c);
+  }
+  for (const fce of HW) {
+    const nW = rot(fce.n), lam = 0.5 + 0.5 * Math.max(0, V.dot(nW, SUN));
+    const c = ASSETS.colors[fce.part], rgb = [1, 3, 5].map((i) => Math.round(parseInt(c.substr(i, 2), 16) * lam));
+    poly(ctx, fce.rel.map(pr), `rgb(${rgb})`, "#0006");
+  }
+}
+function hull(pts) {
+  pts = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), lo = [], up = [];
+  for (const p of pts) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
+  for (const p of pts.reverse()) { while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); }
+  return lo.slice(0, -1).concat(up.slice(0, -1));
+}
+
+let camTick = 0;
+function draw(alpha, dt) {
+  if (!player) return;
+  const s = interp(prev, player, alpha), g = ghost;
+  const [W, H] = fit(view);
+  if (mainCam === "chase") drawChase(vctx, W, H, s, g, dt); else renderOnboard(vctx, W, H, s);
+  const [pw, ph] = fit(pcv); drawPlanet(pctx, pw, ph, s, g);
+  const [rw, rh] = fit(rcv); drawRadar(rctx, rw, rh, s, g);
+  if (getComputedStyle($("camBox")).display !== "none" && (camTick++ % 2 === 0 || !running)) {
+    const [cw, ch] = fit(ccv); if (mainCam === "chase") renderOnboard(cctx, cw, ch, s); else drawChase(cctx, cw, ch, s, g, dt);
+  }
+  instruments(s);
+  $("warp").textContent = paused ? "paused" : `${warp}× time`;
+}
+
+function instrumentsLaunch(s) {
+  const u = SIM.up(s.r), h = Math.max(SIM.altitude(s.r), 0), vr = V.dot(s.v, u);
+  const vh = V.norm(V.sub(s.v, V.mul(u, vr))), el = SIM.elements(s.r, s.v);
+  const set = (id, txt, cls) => { const e = $(id); e.textContent = txt; e.className = "num " + (cls || ""); };
+  const km = (x) => !Number.isFinite(x) ? "escape" : x < -11999 ? "–" : Math.abs(x) >= 1000 ? (x / 1000).toFixed(2) + " km" : x.toFixed(0) + " m";
+  set("iAlt", h >= 1000 ? (h / 1000).toFixed(2) + " km" : h.toFixed(1) + " m");
+  set("iVd", vr.toFixed(1) + " m/s");
+  set("iVh", vh.toFixed(1) + " m/s");
+  set("iD", km(el.ha), Number.isFinite(el.ha) && el.ha > PO.h_apo_max ? "bad" : el.ha >= PO.h_peri_min ? "ok" : "");
+  set("iTilt", km(el.hp), el.hp >= PO.h_peri_min ? "ok" : "");
+  set("iW", Math.min(el.e, 9.99).toFixed(3), el.e < 0.05 ? "ok" : "");
+  set("iT", `${s.t.toFixed(1)} / 200 s`, s.t > 180 ? "bad" : "");
+  const thrNow = s.alive ? (autopilot ? s.thr : thr) : 0;
+  $("iThr").textContent = Math.round(100 * thrNow) + "%"; $("bThr").style.width = 100 * thrNow + "%";
+  $("iFuel").textContent = s.mf.toFixed(0) + " kg"; $("bFuel").style.width = (100 * s.mf / P.m_fuel0) + "%";
+  const vc = Math.sqrt(P.GM / V.norm(s.r)), frac = vh / vc, el2 = $("bStop");
+  $("iStop").textContent = `${vh.toFixed(0)} of ${vc.toFixed(0)} m/s`;
+  el2.style.width = Math.min(100, 100 * frac) + "%"; el2.style.background = frac > 1.08 ? "var(--warn)" : "var(--good)";
+  $("stopMsg").style.display = "none";
+}
+function instruments(s) {
+  if (L()) return instrumentsLaunch(s);
+  const u = SIM.up(s.r), h = Math.max(SIM.altitude(s.r), 0), vd = -V.dot(s.v, u);
+  const vh = V.norm(V.sub(s.v, V.mul(u, -vd)));
+  const m = SIM.metrics(s), tiltDeg = m.tilt * 180 / Math.PI;
+  const set = (id, txt, cls) => { const e = $(id); e.textContent = txt; e.className = "num " + (cls || ""); };
+  set("iAlt", h >= 1000 ? (h / 1000).toFixed(2) + " km" : h.toFixed(1) + " m");
+  set("iVd", vd.toFixed(1) + " m/s", h < 15 ? (vd < P.v_safe ? "ok" : "bad") : "");
+  set("iVh", vh.toFixed(1) + " m/s", h < 15 ? (vh < 1.5 ? "ok" : "bad") : "");
+  set("iD", fmtDist(m.d), m.d < P.pad_radius ? "ok" : "");
+  set("iTilt", tiltDeg.toFixed(1) + "°", tiltDeg < 10 ? "ok" : h < 200 ? "bad" : "");
+  set("iW", m.wmag.toFixed(2) + " rad/s", m.wmag < P.w_safe ? "" : "bad");
+  set("iT", `${s.t.toFixed(1)} / 160 s`, s.t > 140 ? "bad" : "");
+  const thrNow = s.alive ? (autopilot ? s.thr : thr) : 0;
+  $("iThr").textContent = Math.round(100 * thrNow) + "%"; $("bThr").style.width = 100 * thrNow + "%";
+  $("iFuel").textContent = s.mf.toFixed(0) + " kg"; $("bFuel").style.width = (100 * s.mf / P.m_fuel0) + "%";
+  // thrust needed for a constant-deceleration stop at the ground, as a share of full thrust
+  const aMax = P.T_max / (P.m_dry + s.mf), gl = P.GM / V.dot(s.r, s.r);
+  const need = vd > 0 && h > 0.5 ? (gl + vd * vd / (2 * h)) / aMax : gl / aMax;
+  const pct = Math.round(100 * need), el = $("bStop");
+  $("iStop").textContent = need > 1 ? "over 100%: can't stop" : pct + "% of full thrust";
+  el.style.width = Math.min(100, pct) + "%"; el.style.background = need > 0.9 ? "var(--bad)" : need > 0.65 ? "var(--warn)" : "var(--good)";
+  $("stopMsg").style.display = running && s.alive && need > 0.85 && h > 5 ? "block" : "none";
+  $("stopMsg").textContent = need > 1 ? "TOO FAST TO STOP" : "BURN NOW";
+}
+
+// touch hint on coarse pointers
+if (matchMedia("(pointer:coarse)").matches) {
+  $("keys").innerHTML = "Drag anywhere on the left of the view to steer (lean when landing, move the pitch setting when launching; engine tilt in raw mode). Slide on the right edge for throttle. Hold <b>Retro</b> (landing) or <b>Prograde</b> (launch) to point against or along your motion. Tap the time button to warp.";
+  updateKeys();
+  $("touch").innerHTML = '<div style="position:absolute;left:12px;bottom:104px;font-size:12px;color:#9aa1b8">drag left side: lean</div><div style="position:absolute;right:10px;top:200px;bottom:60px;width:16%;border-left:1px dashed #3a4470;font-size:12px;color:#9aa1b8;text-align:center;padding-top:6px">slide: throttle</div>';
+}
+
+setLabels();
+showBrief();
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>

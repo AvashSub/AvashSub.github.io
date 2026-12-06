@@ -66,6 +66,47 @@
 
         <article class="card" id="rocket-lander">
           <h3>Reinforcement Learning Rocket Lander</h3>
+          <p class="summary">
+            A 3D rocket on a small toy planet, flown by neural networks trained with evolution strategies:
+            one lands on a pad from 10 km up in space, the other launches from the same pad into a circular orbit.
+          </p>
+
+          <div class="media-grid">
+            <figure class="video">
+              <video controls muted loop playsinline preload="metadata" poster="rocket/media/landing_poster.jpg">
+                <source src="rocket/media/landing_multicam.mp4" type="video/mp4">
+              </video>
+              <figcaption>Landing: from space, nose-first, to the pad.</figcaption>
+            </figure>
+            <figure class="video">
+              <video controls muted loop playsinline preload="metadata" poster="rocket/media/orbit_poster.jpg">
+                <source src="rocket/media/orbit_multicam.mp4" type="video/mp4">
+              </video>
+              <figcaption>Launch: from the pad to a 3 km orbit, then one revolution with the engine off.</figcaption>
+            </figure>
+          </div>
+
+          <details class="more">
+            <summary>Watch them learn: training progression</summary>
+            <div class="media-grid">
+              <figure class="video">
+                <video controls muted playsinline preload="none" poster="rocket/media/landing_progression_poster.jpg">
+                  <source src="rocket/media/landing_progression.mp4" type="video/mp4">
+                </video>
+                <figcaption>Landing, from the untrained network to generation 1000.</figcaption>
+              </figure>
+              <figure class="video">
+                <video controls muted playsinline preload="none" poster="rocket/media/orbit_progression_poster.jpg">
+                  <source src="rocket/media/orbit_progression.mp4" type="video/mp4">
+                </video>
+                <figcaption>Launch, from the untrained network to generation 1500.</figcaption>
+              </figure>
+            </div>
+          </details>
+
+          <p class="card-links">
+            <a class="btn" href="rocket/game/">Play: land or launch it yourself</a>
+          </p>
         </article>
 
         <article class="card" id="pn-junction">
