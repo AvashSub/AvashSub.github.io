@@ -1,6 +1,7 @@
-/* ---------- Theme tokens (light + dark) ---------- */
+/* ---------- Theme tokens (light only) ---------- */
 :root {
-  --bg: #fafaf8;
+  color-scheme: light;
+  --bg: #ffffff;
   --surface: #ffffff;
   --text: #1c2024;
   --muted: #5d6670;
@@ -11,20 +12,6 @@
   --wip-bg: #fff3df;
   --radius: 12px;
   --max: 1040px;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #14171a;
-    --surface: #1c2024;
-    --text: #e8eaec;
-    --muted: #9aa4ae;
-    --border: #2d3339;
-    --accent: #e8575c;
-    --accent-ink: #14171a;
-    --wip: #f2b45a;
-    --wip-bg: #3a2c12;
-  }
 }
 
 /* ---------- Base ---------- */
