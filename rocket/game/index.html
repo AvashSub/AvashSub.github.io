@@ -54,6 +54,7 @@ button,select{font:inherit;color:inherit}
       <button data-m="assist" aria-pressed="true" title="You point the rocket; an autopilot works the gimbal">Assisted</button>
       <button data-m="raw" aria-pressed="false" title="Exactly the agent's controls: throttle and two gimbal angles">Raw gimbal</button>
     </div>
+    <button class="btn" id="limBtn" aria-pressed="true" title="Assisted steering keeps the nose within safe angles. Turn off to point it anywhere, upside down included.">Steering limits: on</button>
     <button class="btn" id="ghostBtn" aria-pressed="true">AI ghost: on</button>
     <button class="btn" id="newBtn">New start</button>
   </div>
@@ -149,6 +150,8 @@ td.ok{color:var(--good)}td.bad{color:var(--bad)}
     <div class="pick" id="bPick">
       <div class="seg" role="group" aria-label="Mission"><button data-x="land">Land</button><button data-x="launch">Launch to orbit</button><button data-x="trip">Full mission: A to B</button></div>
       <div class="seg" role="group" aria-label="Start" id="bDiff"><button data-d="0">Hop</button><button data-d="0.5">Descent</button><button data-d="1">From space</button></div>
+      <div class="seg" role="group" aria-label="Steering" id="bModeSeg"><button data-bm="assist">Assisted</button><button data-bm="raw">Raw gimbal</button></div>
+      <button class="btn" id="bLim" aria-pressed="true" style="min-height:36px">Steering limits: on</button>
     </div>
     <h2 id="bT">Land on the pad</h2>
     <p id="bDesc"></p>
@@ -558,6 +561,9 @@ const PO = SIM.PO;
 // ---------------- state ----------------
 let diff = 1, mode = "assist", ghostOn = true, seed = newSeed(), autopilot = false, mission = "land";
 let pitchCmd = 0, yawCmd = 0, prograde = false, proTouch = false;
+// assisted-steering limits (on: the nose stays within safe angles; off: point it anywhere)
+let limits = (() => { try { return localStorage.getItem("rocket-limits") !== "off"; } catch (e) { return true; } })();
+const wrap180 = (a) => ((a + 180) % 360 + 360) % 360 - 180;
 let player = null, ghost = null, prev = null, running = false, paused = false, acc = 0, warp = 1;
 let thr = 0, stick = [0, 0], retro = false, mainCam = "chase";
 let trail = [], gtrail = [], camHalf = 3000, ended = false, endTimer = 0;
@@ -609,9 +615,11 @@ const press = (group, attr, val) => group.querySelectorAll("button").forEach((b)
 function setDiff(d) { diff = +d; press($("diff"), "d", String(diff)); seed = newSeed(); showBrief(); }
 function setMission(x) { mission = x; stage = "launch"; press($("mission"), "x", mission); $("diff").style.display = mission === "land" ? "" : "none"; seed = newSeed(); updateKeys(); setLabels(); showBrief(); }
 $("diff").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) setDiff(b.dataset.d); });
-$("bPick").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; if (b.dataset.x) setMission(b.dataset.x); else setDiff(b.dataset.d); });
+$("bPick").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; if (b.dataset.x) setMission(b.dataset.x); else if (b.dataset.d) setDiff(b.dataset.d); });
 $("mission").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) setMission(b.dataset.x); });
-$("mode").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; mode = b.dataset.m; press($("mode"), "m", mode); updateKeys(); if (!running) showBrief(); });
+function setMode(m) { mode = m; press($("mode"), "m", mode); press($("bModeSeg"), "bm", mode); updateKeys(); setLimits(limits); if (!running) showBrief(); }
+$("mode").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; setMode(b.dataset.m); });
+$("bModeSeg").addEventListener("click", (e) => { const b = e.target.closest("button[data-bm]"); if (b) setMode(b.dataset.bm); });
 $("ghostBtn").addEventListener("click", () => { ghostOn = !ghostOn; $("ghostBtn").textContent = "AI ghost: " + (ghostOn ? "on" : "off"); $("ghostBtn").setAttribute("aria-pressed", String(ghostOn)); });
 $("newBtn").addEventListener("click", () => { seed = newSeed(); showBrief(); });
 $("new2Btn").addEventListener("click", () => { seed = newSeed(); showBrief(); });
@@ -673,14 +681,15 @@ function showBrief() {
   running = false; $("result").classList.remove("on");
   if (TRIP()) { stage = "launch"; dep = null; setLabels(); }
   $("bT").textContent = TRIP() ? "Fly from planet A to planet B" : L() ? "Reach orbit" : "Land on the pad";
-  $("bPick").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.x ? b.dataset.x === mission : +b.dataset.d === diff)));
+  $("bPick").querySelectorAll("button[data-x], button[data-d]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.x ? b.dataset.x === mission : +b.dataset.d === diff)));
+  press($("bModeSeg"), "bm", mode);
   $("bDiff").style.display = mission === "land" ? "" : "none";
   $("bDesc").textContent = TRIP() ? "The whole trip the networks fly: launch, leave orbit, cross to planet B and land on its pad. Planet B orbits the star 3000 km further out; the crossing takes about 4.4 hours (the game skips most of it)."
     : L() ? "You start on the pad, upright, with 800 kg of propellant (the mission rocket). Its thrust-to-weight is about 3, so it leaps off the pad at full throttle." : DIFF_TEXT[diff];
   $("bGoals").innerHTML = GOALS[mission].map((g) => `<li>${g}</li>`).join("");
   $("bCatch").innerHTML = CATCH[mission];
   const b = best(diff);
-  $("bMode").textContent = (mode !== "assist" ? "Raw gimbal: the agent's exact controls, which is hard. " : L() ? "Assisted steering: you set a pitch angle, an autopilot works the gimbal. " : "Assisted steering: you lean, an autopilot works the gimbal. ") +
+  $("bMode").textContent = (mode !== "assist" ? "Raw gimbal: the agent's exact controls, which is hard. " : (L() ? "Assisted steering: you set a pitch angle, an autopilot works the gimbal. " : "Assisted steering: you lean, an autopilot works the gimbal. ") + (limits ? "Steering limits are on (the nose stays within safe angles). " : "Steering limits are off: you can point the nose anywhere. ")) +
     `Start #${seed}.` + (b ? ` Your best here: ${b.R.toFixed(0)} points.` : "");
   $("brief").classList.add("on");
   player = newState(); ghost = null; prev = null; trail = []; gtrail = []; ended = false;
@@ -739,14 +748,23 @@ function onMove(e) {
     $("joyKnob").style.transform = `translate(${stick[0] * 38}px, ${-stick[1] * 38}px)`; }
 }
 
+function setLimits(on) {
+  limits = on; try { localStorage.setItem("rocket-limits", on ? "on" : "off"); } catch (e) {}
+  for (const id of ["limBtn", "bLim"]) { const b = $(id); b.setAttribute("aria-pressed", String(on)); b.textContent = "Steering limits: " + (on ? "on" : "off"); }
+  $("bLim").disabled = $("limBtn").disabled = mode !== "assist";
+  if (on) { pitchCmd = V.clip(wrap180(pitchCmd), -20, 120); yawCmd = V.clip(yawCmd, -30, 30); }
+}
+$("limBtn").addEventListener("click", () => { setLimits(!limits); $("limBtn").blur(); });
+$("bLim").addEventListener("click", () => { setLimits(!limits); if ($("brief").classList.contains("on")) showBrief(); });
+setLimits(limits);
 function readControls(dtReal) {
   if (keys.has("w")) thr = Math.min(1, thr + 0.9 * dtReal);
   if (keys.has("s")) thr = Math.max(0, thr - 0.9 * dtReal);
   if (L() && mode === "assist") {         // launch: arrows move a pitch / yaw setting that holds
     const tx = joy ? stick[0] : (keys.has("ArrowRight") ? 1 : 0) - (keys.has("ArrowLeft") ? 1 : 0);
     const ty = joy ? stick[1] : (keys.has("ArrowUp") ? 1 : 0) - (keys.has("ArrowDown") ? 1 : 0);
-    pitchCmd = V.clip(pitchCmd + 30 * tx * dtReal, -20, 120);
-    yawCmd = V.clip(yawCmd + 12 * ty * dtReal, -30, 30);
+    pitchCmd = limits ? V.clip(pitchCmd + 30 * tx * dtReal, -20, 120) : wrap180(pitchCmd + 30 * tx * dtReal);
+    yawCmd = limits ? V.clip(yawCmd + 12 * ty * dtReal, -30, 30) : V.clip(yawCmd + 12 * ty * dtReal, -90, 90);
     prograde = keys.has("r") || proTouch;
     return;
   }
@@ -779,11 +797,17 @@ function playerAction(s) {
   const u = SIM.up(s.r);
   const ex = V.unit(V.sub([1, 0, 0], V.mul(u, u[0])));
   const ey = V.cross(u, ex);
-  let bDes = V.unit(V.add(u, V.mul(V.add(V.mul(ex, stick[0]), V.mul(ey, stick[1])), Math.tan(35 * Math.PI / 180))));
+  let bDes;
+  if (limits) bDes = V.unit(V.add(u, V.mul(V.add(V.mul(ex, stick[0]), V.mul(ey, stick[1])), Math.tan(35 * Math.PI / 180))));
+  else {                                     // no limits: a full push leans the nose all the way over (180 deg)
+    const m = Math.min(1, Math.hypot(stick[0], stick[1])), a = m * Math.PI;
+    const h = m > 1e-6 ? V.unit(V.add(V.mul(ex, stick[0]), V.mul(ey, stick[1]))) : ex;
+    bDes = V.add(V.mul(u, Math.cos(a)), V.mul(h, Math.sin(a)));
+  }
   if (retro && V.norm(s.v) > 0.5) {
     let r = V.mul(V.unit(s.v), -1);
     const c = V.dot(r, u);
-    if (c < Math.cos(70 * Math.PI / 180)) {     // keep it within 70 degrees of straight up
+    if (limits && c < Math.cos(70 * Math.PI / 180)) {     // keep it within 70 degrees of straight up
       const h = V.unit(V.sub(r, V.mul(u, c)));
       r = V.add(V.mul(u, Math.cos(70 * Math.PI / 180)), V.mul(h, Math.sin(70 * Math.PI / 180)));
     }
