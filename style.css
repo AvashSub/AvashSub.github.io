@@ -205,7 +205,26 @@ a.card-link .go { color: var(--accent); font-weight: 600; }
 .nav ul a[aria-current="page"] { color: var(--text); font-weight: 600; }
 @media (max-width: 700px) { .nav { flex-wrap: wrap; gap: 6px; } .nav ul { flex-wrap: wrap; gap: 14px; } }
 
-/* ---------- Rocket page chapters ---------- */
-.chapter { margin-top: 48px; }
-.video-wide { margin: 18px 0 0; }
-.video-wide video { max-width: 900px; }
+/* ---------- Rocket blog page ---------- */
+.blog .phase { padding: 44px 0 8px; border-top: 1px solid var(--border); margin-top: 20px; }
+.blog .phase:first-of-type { border-top: 0; }
+.blog .phase h2 { font-size: clamp(1.5rem, 3.4vw, 2.1rem); margin-bottom: .3em; }
+.blog .eyebrow { margin-bottom: 6px; }
+.task { color: var(--muted); margin: 0 0 12px; max-width: 46em; }
+.rewards { margin: 0 0 12px; padding-left: 1.2em; max-width: 46em; }
+.rewards li { margin: 3px 0; }
+.result { font-weight: 600; margin: 4px 0 0; }
+.toy { display: grid; gap: 22px; align-items: start; grid-template-columns: 1fr; margin-top: 10px; }
+.toy img { width: 100%; border-radius: 10px; border: 1px solid var(--border); background: #fff; }
+@media (min-width: 860px) { .toy { grid-template-columns: 1.2fr 1fr; } }
+.clips { display: grid; gap: 16px; margin-top: 18px; grid-template-columns: 1fr; }
+@media (min-width: 760px) { .clips-2 { grid-template-columns: 1fr 1fr; } .clips-3 { grid-template-columns: 1fr 1fr 1fr; } }
+.clips-1 { max-width: 760px; }
+.clips-1.wide { max-width: 900px; }
+.clip { margin: 0; position: relative; }
+.clip video { width: 100%; display: block; border-radius: 8px; border: 1px solid var(--border); background: #0b0d17; }
+.clip figcaption { color: var(--muted); font-size: .9rem; margin-top: 6px; }
+.clip-tag { display: inline-block; margin: 0 0 6px; background: var(--accent); color: var(--accent-ink);
+            font-weight: 700; font-size: .8rem; padding: 2px 10px; border-radius: 999px; }
+.game-embed { border: 1px solid var(--border); border-radius: 12px; overflow: hidden; margin-top: 14px; background: #0b0d17; }
+.game-embed iframe { display: block; width: 100%; height: min(92vh, 980px); border: 0; }

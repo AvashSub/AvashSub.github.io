@@ -3,13 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Reinforcement Learning Rocket Lander | Avash</title>
-  <meta name="description" content="Portfolio project: neural-network rocket that lands on and launches into orbit around a toy planet.">
+  <title>Teaching a Rocket to Fly to Another Planet | Avash</title>
+  <meta name="description" content="Reinforcement learning, one phase at a time: land, launch, leave orbit, and land on another planet.">
   <link rel="stylesheet" href="../style.css">
-  <script>
-    window.MathJax = { tex: { inlineMath: [['$', '$'], ['\\(', '\\)']] } };
-  </script>
-  <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js"></script>
 </head>
 <body>
 
@@ -18,108 +14,208 @@
       <a class="brand" href="../">Avash</a>
       <ul>
         <li><a href="../">Home</a></li>
-        <li><a href="../coupled-oscillators/">2D Coupled Oscillators</a></li><li><a href="../rocket/" aria-current="page">RL Rocket Lander</a></li><li><a href="../pn-junction/">Doping from C-V</a></li>
+        <li><a href="../coupled-oscillators/">2D Coupled Oscillators</a></li><li><a href="../rocket/" aria-current="page">RL Rocket</a></li><li><a href="../pn-junction/">Doping from C-V</a></li>
       </ul>
     </nav>
   </header>
 
-  <main>
+  <main class="blog">
     <p class="crumb"><a href="../#projects">&larr; All projects</a></p>
     <section class="hero hero-sub">
       <p class="eyebrow">Project 2</p>
-      <h1>Reinforcement Learning Rocket Lander</h1>
+      <h1>Teaching a rocket to fly to another planet</h1>
+      <p class="lead">Neural networks that learned to land, launch, leave orbit and land again, one skill at a time.</p>
     </section>
-    <section class="section">
-          <p class="summary">
-            A 3D rocket on a small toy planet, flown by neural networks trained with evolution strategies:
-            one lands on a pad from 10 km up in space, the other launches from the same pad into a circular orbit.
-            Together with a third network that leaves orbit, they fly a full trip from one planet to another.
-          </p>
 
-          <div class="media-grid">
-            <figure class="video">
-              <video controls muted loop playsinline preload="metadata" poster="media/landing_poster.jpg">
-                <source src="media/landing_multicam.mp4" type="video/mp4">
-              </video>
-              <figcaption>Landing: from space, nose-first, to the pad.</figcaption>
-            </figure>
-            <figure class="video">
-              <video controls muted loop playsinline preload="metadata" poster="media/orbit_poster.jpg">
-                <source src="media/orbit_multicam.mp4" type="video/mp4">
-              </video>
-              <figcaption>Launch: from the pad to a stable 3 km orbit, then one revolution with the engine off.</figcaption>
-            </figure>
-          </div>
+    <section class="phase">
+      <p class="eyebrow">Warm-up</p>
+      <h2>Reinforcement learning in one toy</h2>
+      <div class="toy">
+        <img src="media/rl_toy.gif" alt="Six episodes of the 1D rocket lander, from untrained to trained" loading="lazy">
+        <ul class="rewards">
+          <li><b>State:</b> the 1D rocket's height (plus its speed and fuel left)</li>
+          <li><b>Action:</b> the agent's thrust: off, hover, or full</li>
+          <li><b>+100</b> safe touchdown (under 2 m/s)</li>
+          <li><b>&minus;speed</b> for a crash: a softer crash is less bad</li>
+          <li><b>&minus;</b> a little for every second of thrust (fuel)</li>
+          <li><b>&minus;50</b> for flying away</li>
+          <li>The agent tries, gets scored, and keeps what worked: after 60,000 tries it lands every time.</li>
+        </ul>
+      </div>
+    </section>
 
-          <details class="more">
-            <summary>Watch them learn: training progression</summary>
-            <div class="media-grid">
-              <figure class="video">
-                <video controls muted playsinline preload="none" poster="media/landing_progression_poster.jpg">
-                  <source src="media/landing_progression.mp4" type="video/mp4">
-                </video>
-                <figcaption>Landing, from the untrained network to generation 1000.</figcaption>
-              </figure>
-              <figure class="video">
-                <video controls muted playsinline preload="none" poster="media/orbit_progression_poster.jpg">
-                  <source src="media/orbit_progression.mp4" type="video/mp4">
-                </video>
-                <figcaption>Launch, from the untrained network to generation 1450.</figcaption>
-              </figure>
-            </div>
-          </details>
+    <section class="phase">
+      <p class="eyebrow">The problem</p>
+      <h2>Take off from planet A, reach orbit, fly to planet B, land</h2>
+      <p class="task">A 3D rocket with one gimbaled engine. Planet A (blue) and planet B (grey) orbit a star; the trip takes about 4.4 hours.</p>
+      <ul class="rewards">
+        <li><b>The naive way:</b> one network, rewarded only for landing on B.</li>
+        <li>The reward comes hours and ~160,000 decisions after the start, so a random network almost never earns any.</li>
+        <li>Of 2000 untrained networks: <b>72% crashed</b>, <b>28% never left the pad</b>, <b>none reached orbit</b>.</li>
+        <li>Even the launch alone took ~800,000 simulated flights to reach its first orbit.</li>
+        <li><b>So: split the trip into phases</b>, with a focused reward for each, and reuse what was learned.</li>
+      </ul>
+      <div class="clips clips-1">
+        <figure class="clip">
+          <span class="clip-tag">Untrained</span>
+          <video muted loop playsinline controls preload="none" poster="media/blog/naive_untrained.jpg"><source src="media/blog/naive_untrained.mp4" type="video/mp4"></video>
+          <figcaption>one untrained network given the whole mission</figcaption>
+        </figure>
+      </div>
+    </section>
 
-          <p class="card-links">
-            <a class="btn" href="game/">Play: land or launch it yourself</a>
-          </p>
+      <section class="phase">
+        <p class="eyebrow">Phase 1</p>
+        <h2>Land on a pad from space</h2>
+        <p class="task">Start 10 km up, falling, nose pointed at the planet. Touch down on a 25 m pad.</p>
+        <ul class="rewards">
+          <li><b>+</b> closer to the pad centre</li>
+          <li><b>+</b> slower at touchdown (safe below 2.5 m/s)</li>
+          <li><b>+</b> nose pointing up, not spinning</li>
+          <li><b>+120</b> safe landing, <b>+80</b> more for a near-perfect one</li>
+          <li><b>&minus;</b> fuel burned; falling faster than the engine can stop</li>
+          <li><b>&minus;150</b> never reaching the ground</li>
+        </ul>
+        <p class="result">Learned from scratch: lands <b>99.8%</b> of test starts after 1000 generations.</p>
+        <div class="clips clips-3">
+        <figure class="clip">
+          <span class="clip-tag">Generation 0</span>
+          <video muted loop playsinline controls preload="none" poster="media/blog/p1_fail_g0000.jpg"><source src="media/blog/p1_fail_g0000.mp4" type="video/mp4"></video>
+          <figcaption>untrained: crashes at 386 m/s</figcaption>
+        </figure>
+        <figure class="clip">
+          <span class="clip-tag">Generation 190</span>
+          <video muted loop playsinline controls preload="none" poster="media/blog/p1_fail_g0190.jpg"><source src="media/blog/p1_fail_g0190.mp4" type="video/mp4"></video>
+          <figcaption>brakes, but crashes 2.7 km from the pad</figcaption>
+        </figure>
+        <figure class="clip">
+          <span class="clip-tag">Generation 1000</span>
+          <video muted loop playsinline controls preload="none" poster="media/blog/p1_success_g1000.jpg"><source src="media/blog/p1_success_g1000.mp4" type="video/mp4"></video>
+          <figcaption>lands on the pad</figcaption>
+        </figure>
+        </div>
+      </section>
+      <section class="phase">
+        <p class="eyebrow">Phase 2</p>
+        <h2>Launch into orbit</h2>
+        <p class="task">Start on the pad. Reach a circular orbit 3 km up, and stop rotating.</p>
+        <ul class="rewards">
+          <li><b>+</b> orbit energy close to the target circle's</li>
+          <li><b>+</b> orbit round (eccentricity near 0) and lowest point above 2 km</li>
+          <li><b>+</b> in the right plane</li>
+          <li><b>+100</b> stable orbit (2&ndash;4 km) at the end of 200 s</li>
+          <li><b>&minus;</b> fuel burned; <b>&minus;2</b> per radian the rocket turns</li>
+          <li><b>&minus;30</b> crashing, escaping, or rotating faster than 0.25 rad/s</li>
+        </ul>
+        <p class="result">The first networks reached orbit but <b>tumbled ~5 turns</b> on the way up. Fix: imitate a smooth autopilot, then RL with the spin limit: <b>100%</b> stable orbits, turning 3.8 rad instead of 33, on <b>35% less fuel</b>.</p>
+        <div class="clips clips-3">
+        <figure class="clip">
+          <span class="clip-tag">Generation 0</span>
+          <video muted loop playsinline controls preload="none" poster="media/blog/p2_fail_g0000.jpg"><source src="media/blog/p2_fail_g0000.mp4" type="video/mp4"></video>
+          <figcaption>untrained: never reaches orbit</figcaption>
+        </figure>
+        <figure class="clip">
+          <span class="clip-tag">Generation 450</span>
+          <video muted loop playsinline controls preload="none" poster="media/blog/p2_fail_g0450.jpg"><source src="media/blog/p2_fail_g0450.mp4" type="video/mp4"></video>
+          <figcaption>an orbit, but lopsided: 1.0 km by 4.4 km</figcaption>
+        </figure>
+        <figure class="clip">
+          <span class="clip-tag">Final network</span>
+          <video muted loop playsinline controls preload="none" poster="media/blog/p2_success_v3.jpg"><source src="media/blog/p2_success_v3.mp4" type="video/mp4"></video>
+          <figcaption>smooth climb to a stable 3 km orbit, then one lap with the engine off</figcaption>
+        </figure>
+        </div>
+      </section>
+      <section class="phase">
+        <p class="eyebrow">Phase 3</p>
+        <h2>Leave orbit toward planet B</h2>
+        <p class="task">A classical planner picks the launch window and the escape velocity that leads to B. The network does the burn.</p>
+        <ul class="rewards">
+          <li><b>+</b> escape velocity close to the target (size and direction)</li>
+          <li><b>+100</b> within 1 m/s and not spinning</li>
+          <li><b>&minus;</b> fuel burned; spinning</li>
+          <li><b>&minus;100</b> hitting the planet</li>
+          <li>First 3 tries learned to <b>never fire the engine</b>; fixed by capping penalties and a curriculum</li>
+        </ul>
+        <p class="result">Learned from scratch, then re-fitted when the launch changed: on course in <b>99%</b> of tests, typically within 0.1 m/s.</p>
+        <div class="clips clips-3">
+        <figure class="clip">
+          <span class="clip-tag">Generation 0</span>
+          <video muted loop playsinline controls preload="none" poster="media/blog/p3_fail_g0000.jpg"><source src="media/blog/p3_fail_g0000.mp4" type="video/mp4"></video>
+          <figcaption>untrained: burns the whole window, 800 m/s off</figcaption>
+        </figure>
+        <figure class="clip">
+          <span class="clip-tag">Generation 200</span>
+          <video muted loop playsinline controls preload="none" poster="media/blog/p3_fail_g0200.jpg"><source src="media/blog/p3_fail_g0200.mp4" type="video/mp4"></video>
+          <figcaption>close (1.8 m/s off), but tumbling</figcaption>
+        </figure>
+        <figure class="clip">
+          <span class="clip-tag">Generation 800</span>
+          <video muted loop playsinline controls preload="none" poster="media/blog/p3_success_g0800.jpg"><source src="media/blog/p3_success_g0800.mp4" type="video/mp4"></video>
+          <figcaption>waits for the window, burns, leaves A</figcaption>
+        </figure>
+        </div>
+      </section>
+      <section class="phase">
+        <p class="eyebrow">Phase 4</p>
+        <h2>Land on planet B (reusing phase 1)</h2>
+        <p class="task">Arrives 40 km up at ~180 m/s: four times higher and much faster than phase 1. Same reward as phase 1.</p>
+        <ul class="rewards">
+          <li>Phase-1 network, unchanged: lands <b>93%</b> of arrivals</li>
+          <li>Re-fitted for 300 generations: <b>98%</b></li>
+          <li>Trade-off: it forgot part of phase 1 (100% &rarr; 30% on the old starts)</li>
+        </ul>
+        <div class="clips clips-2">
+        <figure class="clip">
+          <span class="clip-tag">Generation 0</span>
+          <video muted loop playsinline controls preload="none" poster="media/blog/p4_fail_g0000.jpg"><source src="media/blog/p4_fail_g0000.mp4" type="video/mp4"></video>
+          <figcaption>phase-1 network: touches down at 4.8 m/s, too hard</figcaption>
+        </figure>
+        <figure class="clip">
+          <span class="clip-tag">Generation 300</span>
+          <video muted loop playsinline controls preload="none" poster="media/blog/p4_success_g0300.jpg"><source src="media/blog/p4_success_g0300.mp4" type="video/mp4"></video>
+          <figcaption>re-fitted network lands on B</figcaption>
+        </figure>
+        </div>
+      </section>
 
-          <h2 class="chapter">Planet to planet</h2>
-          <p class="summary">
-            Next the planet orbits a star, and a twin planet orbits further out. The rocket launches from planet A,
-            leaves orbit, crosses to planet B and lands on its pad. Each skill was added one at a time: the launch network was
-            re-fitted for a bigger fuel tank (40 generations, against 520 to learn it from scratch), a new network learned to
-            leave orbit on the right escape path, and the landing network was re-fitted for arrivals from 40 km up at about 180 m/s.
-            A classical planner picks the date and makes two small course corrections. All 100 test missions, flown with the full
-            gravity of the star and both planets, landed on B's pad.
-          </p>
+    <section class="phase">
+      <p class="eyebrow">All together</p>
+      <h2>The whole trip</h2>
+      <ul class="rewards">
+        <li>launch network &rarr; departure network &rarr; planner's two small course corrections &rarr; landing network</li>
+        <li><b>100 of 100</b> test missions landed on B's pad, in full gravity from the star and both planets</li>
+        <li>median 3.1 m from the pad centre at 0.09 m/s, with 243 of 800 kg of fuel left</li>
+      </ul>
+      <div class="clips clips-1 wide">
+        <figure class="clip">
+          <span class="clip-tag">Final networks</span>
+          <video muted loop playsinline preload="none" controls poster="media/blog/mission_full.jpg"><source src="media/blog/mission_full.mp4" type="video/mp4"></video>
+          <figcaption>Planet A to planet B, about 4.4 hours compressed into 50 seconds.</figcaption>
+        </figure>
+      </div>
+    </section>
 
-          <figure class="video video-wide">
-            <video controls muted playsinline preload="metadata" poster="media/mission_poster.jpg">
-              <source src="media/mission_multicam.mp4" type="video/mp4">
-            </video>
-            <figcaption>The whole trip, about 4.4 hours compressed into a minute: the map follows the rocket from planet A's frame
-              to the star system to planet B's frame; the clock runs near real time for the burns.</figcaption>
-          </figure>
-
-          <details class="more">
-            <summary>Watch it learn the new skills</summary>
-            <div class="media-grid">
-              <figure class="video">
-                <video controls muted playsinline preload="none" poster="media/launch800_progression_poster.jpg">
-                  <source src="media/launch800_progression.mp4" type="video/mp4">
-                </video>
-                <figcaption>Launching a heavier rocket: the old network falls short, then is re-fitted in 50 generations.</figcaption>
-              </figure>
-              <figure class="video">
-                <video controls muted playsinline preload="none" poster="media/departure_progression_poster.jpg">
-                  <source src="media/departure_progression.mp4" type="video/mp4">
-                </video>
-                <figcaption>Leaving orbit, learned from scratch: from an 800 m/s miss at generation 0 to 0.1 m/s at generation 800.</figcaption>
-              </figure>
-              <figure class="video">
-                <video controls muted playsinline preload="none" poster="media/arrival_progression_poster.jpg">
-                  <source src="media/arrival_progression.mp4" type="video/mp4">
-                </video>
-                <figcaption>Arriving at planet B: the original landing network misses this start; the re-fitted one lands.</figcaption>
-              </figure>
-            </div>
-          </details>
-        </section>
+    <section class="phase">
+      <p class="eyebrow">Try it</p>
+      <h2>Fly it yourself</h2>
+      <p class="task">The same simulator, in your browser: land, launch to orbit, or fly the full mission. Race the trained networks.</p>
+      <div class="game-embed"><iframe src="game/" title="Rocket game" loading="lazy"></iframe></div>
+      <p class="card-links"><a class="btn" href="game/">Open the game full screen</a></p>
+    </section>
   </main>
 
   <footer class="site-footer">
     <p>PHYS 7321 Computational Physics, Fall 2026 &middot; Northeastern University</p>
   </footer>
 
+  <script>
+    // play each clip while it is on screen, pause it when it scrolls away
+    const io = new IntersectionObserver((es) => es.forEach((e) => {
+      const v = e.target;
+      if (e.isIntersecting) { v.play().catch(() => {}); } else { v.pause(); }
+    }), { threshold: 0.5 });
+    document.querySelectorAll(".clip video").forEach((v) => io.observe(v));
+  </script>
 </body>
 </html>
