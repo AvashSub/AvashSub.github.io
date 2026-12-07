@@ -260,3 +260,6 @@ a.card-link .go { color: var(--accent); font-weight: 600; }
 .zoomable { cursor: zoom-in; }
 .zoom-box { padding: 0; border: 0; background: var(--surface); border-radius: var(--radius); max-width: 96vw; max-height: 94vh; cursor: zoom-out; }
 .zoom-box::backdrop { background: rgba(0, 0, 0, .7); }
+
+/* same-size boxes for side-by-side clips; shorter videos are padded, never cropped */
+.clips-2 .clip video, .clips-3 .clip video { aspect-ratio: 960 / 864; object-fit: contain; }
