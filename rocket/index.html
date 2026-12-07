@@ -197,6 +197,20 @@
     </section>
 
     <section class="phase">
+      <p class="eyebrow">How it learned</p>
+      <h2>Training curves</h2>
+      <img class="training-fig" src="media/training_curves.png" alt="Held-out success rate over training generations, for the launch, departure and landing networks" loading="lazy">
+      <p class="task small">Launch started from an untrained network (0% ever reached orbit) and climbed to 100% within ~60 generations of evolution strategies. Departure and landing were fine-tuned from an already-competent start (behaviour cloning, and the phase-1 landing network), so their curves start high and inch upward rather than climbing from zero.</p>
+      <h3>Limitations of RL here</h3>
+      <ul class="rewards small">
+        <li>Reward shaping was most of the work: untuned rewards gave spinning, stalling or sign-flip exploits before they gave good flight</li>
+        <li>Each network only generalizes within the start conditions it trained on &mdash; e.g. the landing net re-fit for high-altitude entry forgot the original low-altitude case</li>
+        <li>No single network learned the whole trip; it took four networks stitched together, with classical guidance (B-plane targeting, Newton corrections) doing the parts RL handled poorly</li>
+        <li>Training is sample-hungry: thousands of simulated flights per phase, which only works because the simulator is cheap &mdash; not an option with a real rocket</li>
+      </ul>
+    </section>
+
+    <section class="phase">
       <p class="eyebrow">Try it</p>
       <h2>Fly it yourself</h2>
       <p class="task">The same simulator, in your browser: land, launch to orbit, or fly the full mission. Race the trained networks.</p>

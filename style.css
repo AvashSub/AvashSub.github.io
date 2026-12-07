@@ -214,6 +214,9 @@ a.card-link .go { color: var(--accent); font-weight: 600; }
 .rewards { margin: 0 0 12px; padding-left: 1.2em; max-width: 46em; }
 .rewards li { margin: 3px 0; }
 .result { font-weight: 600; margin: 4px 0 0; }
+.training-fig { width: 100%; max-width: 900px; border-radius: 10px; border: 1px solid var(--border); background: #0b0f1a; display: block; }
+.task.small, .rewards.small { font-size: 0.92rem; }
+.rewards.small { margin-top: 14px; }
 .toy { display: grid; gap: 22px; align-items: start; grid-template-columns: 1fr; margin-top: 10px; }
 .toy img { width: 100%; border-radius: 10px; border: 1px solid var(--border); background: #fff; }
 @media (min-width: 860px) { .toy { grid-template-columns: 1.2fr 1fr; } }
