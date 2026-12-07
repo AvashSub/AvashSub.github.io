@@ -28,6 +28,57 @@
     </section>
 
     <section class="phase">
+      <p class="eyebrow">Our rocket</p>
+      <figure class="rocket-info">
+        <div class="ri-rocket"><svg viewBox="0 0 330 470" role="img" aria-label="Side view of the rocket: one engine 7 metres below the centre of mass, which can be throttled and tilted up to 5 degrees">
+  <!-- legs and fins -->
+  <g stroke="#6b737c" stroke-width="5" stroke-linecap="round" fill="none">
+    <path d="M139 300 L98 378 M191 300 L232 378"/><path d="M86 378 H110 M220 378 H244"/>
+  </g>
+  <g fill="var(--accent)"><path d="M139 282 L112 340 L139 332 Z"/><path d="M191 282 L218 340 L191 332 Z"/></g>
+  <!-- body -->
+  <path d="M139 98 C139 62 152 36 165 18 C178 36 191 62 191 98 Z" fill="var(--accent)"/>
+  <rect x="139" y="98" width="52" height="244" fill="#f4f5f6" stroke="#8b939c" stroke-width="1.5"/>
+  <rect x="139" y="136" width="52" height="22" fill="#23272b"/>
+  <!-- centre of mass -->
+  <circle cx="165" cy="190" r="9" fill="#fff" stroke="#23272b" stroke-width="1.5"/>
+  <path d="M165 190 V181 A9 9 0 0 1 174 190 Z M165 190 V199 A9 9 0 0 1 156 190 Z" fill="#23272b"/>
+  <!-- lever arm -->
+  <g stroke="var(--muted)" stroke-width="1.2" fill="none"><path d="M154 190 H62 M139 346 H62"/><path d="M70 190 V346"/><path d="M66 198 L70 190 L74 198 M66 338 L70 346 L74 338"/></g>
+  <g fill="var(--muted)" font-size="14" text-anchor="end"><text x="62" y="265">7 m</text></g>
+  <g fill="var(--muted)" font-size="13"><text x="202" y="194">centre of mass</text></g>
+  <path d="M175 190 H198" stroke="var(--muted)" stroke-width="1.2"/>
+  <!-- neutral axis -->
+  <path d="M165 346 V462" stroke="var(--muted)" stroke-width="1.2" stroke-dasharray="4 5"/>
+  <!-- gimballed engine, drawn tilted -->
+  <g transform="rotate(12 165 346)">
+    <path d="M155 346 H175 L184 376 H146 Z" fill="#4a5158"/>
+    <path d="M150 378 Q165 470 180 378 Z" fill="#f59e0b"/><path d="M157 378 Q165 432 173 378 Z" fill="#fde68a"/>
+  </g>
+  <circle cx="165" cy="346" r="4" fill="#fff" stroke="#23272b" stroke-width="1.5"/>
+  <!-- gimbal arc -->
+  <path d="M165 452 A106 106 0 0 1 138 448 M165 452 A106 106 0 0 0 192 448" fill="none" stroke="var(--accent)" stroke-width="2"/>
+  <g fill="var(--accent)" font-size="14" font-weight="700"><text x="202" y="450">tilt up to &#177;5&#176;</text></g>
+  <text x="202" y="466" font-size="11" fill="var(--muted)">(angle exaggerated)</text>
+</svg><p>14 m tall &middot; 18 kN engine &middot; 1200 kg empty</p></div>
+        <div class="ri-controls">
+          <h3>The agent controls just 3 numbers</h3>
+          <div class="ri-card"><span class="ri-num">1</span><div><b>Throttle</b><br>0 to 100% of 18 kN</div></div>
+          <div class="ri-card"><span class="ri-num">2</span><div><b>Engine tilt x</b><br>&minus;5&deg; to +5&deg;</div></div>
+          <div class="ri-card"><span class="ri-num">3</span><div><b>Engine tilt y</b><br>&minus;5&deg; to +5&deg;</div></div>
+          <div class="ri-below"><svg viewBox="0 0 120 120" class="gimbal-pad" role="img" aria-label="Engine seen from below: two independent tilt angles, x and y">
+  <rect x="20" y="20" width="80" height="80" rx="6" fill="none" stroke="var(--border)" stroke-width="2"/>
+  <path d="M10 60 H110 M60 10 V110" stroke="var(--accent)" stroke-width="2"/>
+  <path d="M17 55 L10 60 L17 65 M103 55 L110 60 L103 65 M55 17 L60 10 L65 17 M55 103 L60 110 L65 103" fill="none" stroke="var(--accent)" stroke-width="2"/>
+  <circle cx="76" cy="46" r="9" fill="#4a5158" stroke="#f59e0b" stroke-width="3"/>
+  <g font-size="13" font-weight="700" fill="var(--text)"><text x="105" y="52">x</text><text x="68" y="16">y</text></g>
+</svg><p>Engine seen from below. Tilting it off-centre turns the rocket (pitch and yaw).</p></div>
+          <p class="ri-no"><b>Not available:</b> side thrusters or roll control. Engine off means no steering.</p>
+        </div>
+      </figure>
+    </section>
+
+    <section class="phase">
       <p class="eyebrow">Warm-up</p>
       <h2>Reinforcement learning in one toy</h2>
       <div class="toy">

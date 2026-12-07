@@ -231,3 +231,16 @@ a.card-link .go { color: var(--accent); font-weight: 600; }
             font-weight: 700; font-size: .8rem; padding: 2px 10px; border-radius: 999px; }
 .game-embed { border: 1px solid var(--border); border-radius: 12px; overflow: hidden; margin-top: 14px; background: #0b0d17; }
 .game-embed iframe { display: block; width: 100%; height: min(92vh, 980px); border: 0; }
+
+/* ---------- Rocket control infographic ---------- */
+.rocket-info { margin: 20px 0 8px; padding: 22px; max-width: 760px; display: grid; gap: 22px; align-items: center;
+               background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+@media (min-width: 640px) { .rocket-info { grid-template-columns: 1.1fr 1fr; } }
+.ri-rocket svg { width: 100%; max-width: 340px; display: block; margin: 0 auto; }
+.ri-rocket p { text-align: center; color: var(--muted); font-size: .9rem; margin: 8px 0 0; }
+.ri-controls h3 { font-size: 1.15rem; }
+.ri-card { display: flex; gap: 12px; align-items: center; border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; margin-bottom: 8px; line-height: 1.4; }
+.ri-num { flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-weight: 700; display: grid; place-items: center; }
+.ri-below { display: flex; gap: 14px; align-items: center; margin: 12px 0; }
+.ri-below p, .ri-no { font-size: .9rem; color: var(--muted); margin: 0; }
+.gimbal-pad { width: 110px; flex: none; }
