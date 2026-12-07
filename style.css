@@ -249,3 +249,5 @@ a.card-link .go { color: var(--accent); font-weight: 600; }
 .mission-map { margin: 6px 0 16px; padding: 12px; max-width: 460px; border: 1px solid var(--border); border-radius: var(--radius); }
 .mission-map svg { width: 100%; display: block; font-size: 17px; fill: var(--text); }
 .mission-map figcaption { color: var(--muted); font-size: .8rem; text-align: center; line-height: 1.45; }
+
+.mission-map { margin-left: auto; margin-right: auto; }
