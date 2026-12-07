@@ -244,3 +244,16 @@ a.card-link .go { color: var(--accent); font-weight: 600; }
 .ri-below { display: flex; gap: 14px; align-items: center; margin: 12px 0; }
 .ri-below p, .ri-no { font-size: .9rem; color: var(--muted); margin: 0; }
 .gimbal-pad { width: 110px; flex: none; }
+
+/* compact size for the rocket infographic */
+.rocket-info { max-width: 560px; padding: 14px 16px; gap: 16px; font-size: .85rem; }
+.ri-rocket svg { max-width: 210px; }
+.ri-rocket p { font-size: .75rem; margin-top: 4px; }
+.ri-controls h3 { font-size: .95rem; margin-bottom: .5em; }
+.ri-card { gap: 10px; padding: 4px 10px; margin-bottom: 6px; line-height: 1.3; }
+.ri-num { width: 22px; height: 22px; font-size: .75rem; }
+.ri-below { gap: 10px; margin: 8px 0; }
+.ri-below p, .ri-no { font-size: .75rem; line-height: 1.45; }
+.gimbal-pad { width: 70px; }
+.ri-rocket svg { max-width: 230px; }
+.ri-rocket svg text { font-size: 18px; }
