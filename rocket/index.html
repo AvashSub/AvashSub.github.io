@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Teaching a Rocket to Fly to Another Planet | Avash</title>
   <meta name="description" content="Reinforcement learning, one phase at a time: land, launch, leave orbit, and land on another planet.">
-  <link rel="stylesheet" href="../style.css?v=6">
+  <link rel="stylesheet" href="../style.css?v=7">
 </head>
 <body>
 
@@ -329,6 +329,30 @@
       if (e.isIntersecting) { v.play().catch(() => {}); } else { v.pause(); }
     }), { threshold: 0.5 });
     document.querySelectorAll(".clip video").forEach((v) => io.observe(v));
+  </script>
+  <dialog class="zoom-box" aria-label="Enlarged graphic"></dialog>
+  <script>
+    // click (or press Enter on) a graphic to see it enlarged; click again or press Esc to close
+    const box = document.querySelector(".zoom-box");
+    document.querySelectorAll(".rocket-info, .mission-map, .training-fig").forEach((fig) => {
+      fig.classList.add("zoomable");
+      fig.tabIndex = 0;
+      fig.title = "Click to enlarge";
+      const open = () => {
+        const w = fig.offsetWidth, h = fig.offsetHeight;
+        const copy = fig.cloneNode(true);
+        copy.classList.remove("zoomable");
+        copy.removeAttribute("title");
+        copy.style.width = copy.style.maxWidth = w + "px";
+        copy.style.margin = "0";
+        copy.style.zoom = Math.min(0.92 * innerWidth / w, 0.9 * innerHeight / h);
+        box.replaceChildren(copy);
+        box.showModal();
+      };
+      fig.addEventListener("click", open);
+      fig.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); open(); } });
+    });
+    box.addEventListener("click", () => box.close());
   </script>
 </body>
 </html>

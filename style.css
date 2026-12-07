@@ -255,3 +255,8 @@ a.card-link .go { color: var(--accent); font-weight: 600; }
 /* centre the standalone graphics and single clips */
 .rocket-info, .mission-map, .clips-1, .training-fig { margin-left: auto; margin-right: auto; }
 .clips-1 .clip-tag { justify-self: start; }
+
+/* ---------- Click-to-enlarge ---------- */
+.zoomable { cursor: zoom-in; }
+.zoom-box { padding: 0; border: 0; background: var(--surface); border-radius: var(--radius); max-width: 96vw; max-height: 94vh; cursor: zoom-out; }
+.zoom-box::backdrop { background: rgba(0, 0, 0, .7); }
