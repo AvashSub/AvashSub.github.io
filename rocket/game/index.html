@@ -73,6 +73,8 @@ button,select{font:inherit;color:inherit}
 #noseBox{right:10px;top:380px;width:240px;height:180px}
 #sysBox{left:10px;top:170px;width:150px;height:150px}
 #sysBox[hidden]{display:none}
+#gimBox{left:10px;bottom:56px;width:150px;height:150px}
+@media (max-height:690px){#gimBox{left:170px}}
 .cams{position:absolute;left:10px;right:10px;bottom:10px;display:flex;flex-wrap:wrap;gap:6px;pointer-events:none}.cams>*{pointer-events:auto}
 .cams .btn{min-height:36px;font-size:13px;background:#0d1020cc}
 .warp{margin-left:auto;cursor:pointer;min-height:36px;font:600 13px "Chakra Petch",sans-serif;color:var(--dim);background:#0d1020cc;border:1px solid var(--line);border-radius:8px;padding:6px 10px}
@@ -80,7 +82,7 @@ button,select{font:inherit;color:inherit}
 .hint.on{opacity:1}
 .stop{position:absolute;left:50%;bottom:58px;transform:translateX(-50%);font:700 22px "Chakra Petch",sans-serif;color:var(--bad);text-shadow:0 0 12px #000;display:none}
 @media (max-width:900px){.game{grid-template-columns:minmax(0,1fr)}#camBox,#noseBox{display:none}}
-@media (max-width:600px){.hint{top:auto;bottom:104px;max-width:88%;font-size:13px}.stage{height:62vh;min-height:360px}#planetBox{width:104px;height:104px}#sysBox{top:120px;width:104px;height:104px}#radarBox{width:120px;height:120px}#radarBox b{font-size:0}#radarBox b::after{content:"RADAR";font-size:11px}}
+@media (max-width:600px){.hint{top:auto;bottom:104px;max-width:88%;font-size:13px}.stage{height:62vh;min-height:360px}#planetBox{width:104px;height:104px}#sysBox{top:120px;width:104px;height:104px}#gimBox{left:10px;bottom:130px;width:104px;height:104px}#radarBox{width:120px;height:120px}#radarBox b{font-size:0}#radarBox b::after{content:"RADAR";font-size:11px}}
 </style>
 <main class="game">
   <div class="stage" id="stage">
@@ -89,6 +91,7 @@ button,select{font:inherit;color:inherit}
     <div class="inset" id="radarBox"><canvas id="radarCv"></canvas><b id="radarT">RADAR, TOP DOWN</b></div>
     <div class="inset" id="camBox"><canvas id="camCv"></canvas><b>ONBOARD</b></div>
     <div class="inset" id="noseBox"><canvas id="noseCv"></canvas><b>NOSE CAMERA</b></div>
+    <div class="inset" id="gimBox"><canvas id="gimCv" aria-label="Engine tilt map"></canvas><b>ENGINE TILT</b></div>
     <div class="inset" id="sysBox" hidden><canvas id="sysCv"></canvas><b>STAR SYSTEM</b></div>
     <div class="cams"><button class="btn" id="camSwap" title="C">View: chase</button><button class="btn" id="pauseBtn" title="Space">Pause</button><button class="btn" id="retroBtn" hidden>Retro (hold)</button><button class="btn" id="proBtn" hidden>Prograde (hold)</button><button class="warp num" id="warp" title="T">1× time</button></div>
     <div class="hint" id="hint"></div>
@@ -462,7 +465,7 @@ const SIM = (() => {
     s.cost += WO.w_fuel * thr * P.dt;
     if (s.lifted && h <= 0) { s.alive = false; s.outcome = 1; s.tEnd = s.t; }
     else if (norm(s.r) > PO.r_out) { s.alive = false; s.outcome = 2; s.tEnd = s.t; }
-    if (s.t >= PO.t_max - 1e-9) { if (s.alive) { s.alive = false; s.outcome = 0; } }
+    if (s.t >= (s.tLim ?? PO.t_max) - 1e-9) { if (s.alive) { s.alive = false; s.outcome = 0; } }
   }
   function windowOver(s) { return s.t >= PO.t_max - 1e-9; }
 
@@ -682,7 +685,7 @@ const GOALS = {
          "<b>On the pad:</b> within 25 m of its centre", "<b>Not spinning:</b> under 0.2 rad/s"],
   launch: ["<b>Perigee</b> (lowest point of the orbit) at least 2 km up", "<b>Apogee</b> (highest point) at most 4 km up",
            "<b>In the target plane:</b> within 2° of the plane over the pad toward +x", "<b>Stable:</b> spinning slower than 0.05 rad/s", "<b>When:</b> at the end of the 200 s window, engine off or on"],
-  trip: ["<b>1. Launch</b> from planet A (blue) into the 3 km orbit (200 s window)",
+  trip: ["<b>1. Launch</b> from planet A (blue) into the 3 km orbit. You get 600 s (the AI uses 200 s); cut the engine once in orbit to move on",
          "<b>2. Leave orbit:</b> the game coasts you to the departure window; burn prograde near the yellow burn point until the escape speed reads " + PT.V.toFixed(0) + " m/s along the arrow",
          "<b>3. Cruise:</b> the planner flies two small course corrections for you (they cost fuel, more if your departure was off)",
          "<b>4. Land on planet B</b> (grey): you take over 40 km up, falling at about 180 m/s"],
@@ -716,6 +719,8 @@ function start(ai) {
   autopilot = ai;
   if (TRIP()) { stage = "launch"; dep = null; tbGame = 270; tripLog = { me: {}, ai: {} }; setLabels(); }
   player = newState(); ghost = newState(); prev = clone(player);
+  if (TRIP() && !ai) player.tLim = player.tEnd = TRIP_WINDOW;
+  inOrbitFor = 0;
   thr = 0; stick = [0, 0]; retro = false; pitchCmd = 0; yawCmd = 0; prograde = false; warp = 1; acc = 0; trail = []; gtrail = []; ended = false; paused = false;
   camHalf = Math.min(3000, Math.max(40, 1.1 * SIM.altitude(player.r) + 30));
   $("brief").classList.remove("on"); $("result").classList.remove("on");
@@ -834,6 +839,8 @@ function playerAction(s) {
 }
 
 // ---------------- main loop ----------------
+const TRIP_WINDOW = 600;          // s, launch window for a human on the full mission
+let inOrbitFor = 0;
 let last = performance.now();
 function frame(now) {
   const dtReal = Math.min(0.1, (now - last) / 1000); last = now;
@@ -852,7 +859,15 @@ function frame(now) {
       if (ghost && ghost.alive) stepS(ghost, aiAct(ghost));
       if (Math.round(player.t / P.dt) % 3 === 0) { trail.push(map2(player.r)); if (ghost && ghost.alive) gtrail.push(map2(ghost.r)); }
       acc -= P.dt; n++;
-      if (TRIP() && stage === "coast" && SIM.angleOf(SIM.rotY(player.r, -dep.thd)) >= SIM.thetaP(dep.vt) - PT.lead) { beginDepart(); break; }
+      if (TRIP() && stage === "launch" && !autopilot && player.alive) {    // in orbit with the engine off: move on
+        inOrbitFor = player.thr < 0.01 && SIM.inBand(player.r, player.v) ? inOrbitFor + P.dt : 0;
+        if (inOrbitFor >= 3) { player.alive = false; player.outcome = 0; player.tEnd = player.t; }
+      }
+      if (TRIP() && stage === "coast") {
+        const turned = SIM.angleOf(player.r) - SIM.angleOf(prev.r);
+        dep.ahead -= Math.atan2(Math.sin(turned), Math.cos(turned));
+        if (dep.ahead <= PT.lead) { beginDepart(); break; }
+      }
     }
     if (!player.alive && !ended) { ended = true; endTimer = now; }
     if (ended && now - endTimer > 1600) finish();
@@ -919,6 +934,7 @@ function tripNext() {
     let ahead = ((CAL.thB - SIM.angleOf(player.r)) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI);
     if (ahead < PT.lead + 5 * Math.PI / 180) ahead += 2 * Math.PI;      // too close: go round once more
     dep = SIM.planDeparture(player.r, ahead);
+    dep.ahead = ahead;
     tbGame = player.t + ahead / PT.n_park;
     player.alive = true; player.outcome = 0; player.w = [0, 0, 0];
     ghost = null; gtrail = []; stage = "coast"; setLabels();
@@ -1344,6 +1360,31 @@ function drawRadar(ctx, W, H, s, g) {
   ctx.fillStyle = "#9aa1b8"; ctx.fillText("blue: drift · orange: lean", 8, H - 8);
 }
 
+// engine tilt map: the two gimbal angles, each -5 to +5 degrees (right arrow = +x, up arrow = +y in raw mode)
+const gcv = $("gimCv"), gctx = gcv.getContext("2d");
+function drawGimbal(s) {
+  const [W, H, d] = fit(gcv), ctx = gctx;
+  ctx.clearRect(0, 0, W, H);
+  const half = W * 0.29, cx = W / 2, cy = H / 2 + 2 * d;
+  const on = s.alive && s.thr > 0.01, deg = 180 / Math.PI;
+  const dx = s.alive ? s.dx || 0 : 0, dy = s.alive ? s.dy || 0 : 0;
+  ctx.strokeStyle = "#2b3352"; ctx.lineWidth = 2 * d; ctx.strokeRect(cx - half, cy - half, 2 * half, 2 * half);
+  const A = half * 1.25, h = 4 * d;
+  ctx.strokeStyle = "#ff5a5a"; ctx.lineWidth = 1.5 * d; ctx.beginPath();
+  ctx.moveTo(cx - A, cy); ctx.lineTo(cx + A, cy); ctx.moveTo(cx, cy - A); ctx.lineTo(cx, cy + A);
+  for (const [px, py, ux, uy] of [[cx + A, cy, 1, 0], [cx - A, cy, -1, 0], [cx, cy - A, 0, -1], [cx, cy + A, 0, 1]]) {
+    ctx.moveTo(px - h * ux + h * uy, py - h * uy + h * ux); ctx.lineTo(px, py); ctx.lineTo(px - h * ux - h * uy, py - h * uy - h * ux);
+  }
+  ctx.stroke();
+  const px = cx + half * dx / P.delta_max, py = cy - half * dy / P.delta_max;
+  ctx.beginPath(); ctx.arc(px, py, W * 0.06, 0, 7); ctx.fillStyle = "#4a5158"; ctx.fill();
+  ctx.strokeStyle = on ? "#ff8a2a" : "#6c7493"; ctx.lineWidth = 3 * d; ctx.stroke();
+  ctx.fillStyle = "#e6e8f0"; ctx.font = `600 ${11 * d}px "Chakra Petch", sans-serif`; ctx.textAlign = "left";
+  ctx.fillText("x", cx + A - 2 * d, cy - 7 * d); ctx.fillText("y", cx + 6 * d, cy - A + 8 * d);
+  ctx.fillStyle = "#9aa1b8"; ctx.font = `${10 * d}px "Chakra Petch", sans-serif`; ctx.textAlign = "center";
+  ctx.fillText(on ? `x ${(dx * deg).toFixed(1)}°  y ${(dy * deg).toFixed(1)}°` : "engine off: no steering", cx, H - 6 * d);
+}
+
 // onboard camera: a small ray tracer, same as the notebook's
 const CAM = ASSETS.cam, SUN = V.unit([0.55, 0.35, 0.76]);
 const STARS = Array.from({ length: 700 }, (_, i) => { const a = 2 * Math.PI * ((i * 0.618034) % 1), z = 1 - 2 * ((i + 0.5) / 700); const r = Math.sqrt(1 - z * z); return [r * Math.cos(a), r * Math.sin(a), z, 0.35 + 0.65 * ((i * 37) % 11) / 10]; });
@@ -1438,7 +1479,7 @@ function draw(alpha, dt) {
   if (TRIP()) { const [sw, sh] = fit(scv); drawSystem(sctx, sw, sh); }
   if (TRIP() && stage === "cruise") {
     drawCruise(vctx, W, H); drawFuelGauge(vctx, W, H, player); $("warp").textContent = "cruise";
-    for (const cv of [pcv, rcv]) { const [w2, h2] = fit(cv); cv.getContext("2d").clearRect(0, 0, w2, h2); }
+    for (const cv of [pcv, rcv, $("gimCv")]) { const [w2, h2] = fit(cv); cv.getContext("2d").clearRect(0, 0, w2, h2); }
     for (const id of ["iAlt", "iVd", "iVh", "iD", "iTilt", "iW"]) { $(id).textContent = "–"; $(id).className = "num"; }
     $("iT").textContent = "cruising"; $("iStop").textContent = "–"; $("bStop").style.width = "0%";
     $("iThr").textContent = "0%"; $("bThr").style.width = "0%";
@@ -1450,6 +1491,7 @@ function draw(alpha, dt) {
   drawFuelGauge(vctx, W, H, s);
   const [pw, ph] = fit(pcv); drawPlanet(pctx, pw, ph, s, g);
   const [rw, rh] = fit(rcv); drawRadar(rctx, rw, rh, s, g);
+  drawGimbal(s);
   const tick = camTick++;
   if (getComputedStyle($("camBox")).display !== "none" && (tick % 2 === 0 || !running)) {
     const [cw, ch] = fit(ccv); if (mainCam === "onboard") drawChase(cctx, cw, ch, s, g, dt); else renderOnboard(cctx, cw, ch, s);
@@ -1492,7 +1534,8 @@ function instrumentsLaunch(s) {
   set("iD", km(el.ha), Number.isFinite(el.ha) && el.ha > PO.h_apo_max ? "bad" : el.ha >= PO.h_peri_min ? "ok" : "");
   set("iTilt", km(el.hp), el.hp >= PO.h_peri_min ? "ok" : "");
   set("iW", Math.min(el.e, 9.99).toFixed(3), el.e < 0.05 ? "ok" : "");
-  set("iT", `${s.t.toFixed(1)} / 200 s`, s.t > 180 ? "bad" : "");
+  const lim = player.tLim ?? PO.t_max;
+  set("iT", `${s.t.toFixed(1)} / ${lim} s`, s.t > lim - 20 ? "bad" : "");
   const thrNow = s.alive ? (autopilot ? s.thr : thr) : 0;
   $("iThr").textContent = Math.round(100 * thrNow) + "%"; $("bThr").style.width = 100 * thrNow + "%";
   $("iFuel").textContent = s.mf.toFixed(0) + " kg"; $("bFuel").style.width = (100 * s.mf / tank()) + "%";
