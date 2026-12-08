@@ -200,6 +200,7 @@ a.card-link .go { color: var(--accent); font-weight: 600; }
 .task { color: var(--muted); margin: 0 0 12px; max-width: 46em; }
 .rewards { margin: 0 0 12px; padding-left: 1.2em; max-width: 46em; }
 .rewards li { margin: 3px 0; }
+.rewards .eq { font-family: "SF Mono", "Menlo", monospace; font-size: 0.86em; color: var(--muted); }
 .result { font-weight: 600; margin: 4px 0 0; }
 .training-fig { width: 100%; max-width: 900px; border-radius: 10px; border: 1px solid var(--border); background: #0b0f1a; display: block; }
 .task.small, .rewards.small { font-size: 0.92rem; }

@@ -83,8 +83,8 @@
           <li><b>State:</b> the 1D rocket's height (plus its speed and fuel left)</li>
           <li><b>Action:</b> the agent's thrust: off, hover, or full</li>
           <li><b>+100</b> safe touchdown (under 2 m/s)</li>
-          <li><b>&minus;speed</b> for a crash: a softer crash is less bad</li>
-          <li><b>&minus;</b> a little for every second of thrust (fuel)</li>
+          <li><b>&minus;speed</b> for a crash: a softer crash is less bad <span class="eq">(&minus;v, the impact speed in m/s)</span></li>
+          <li><b>&minus;</b> a little for every second of thrust (fuel) <span class="eq">(&minus;0.1 &times; thrust/thrust_max per step)</span></li>
           <li><b>&minus;50</b> for flying away</li>
           <li>The agent tries, gets scored, and keeps what worked: after 60,000 tries it lands every time.</li>
         </ul>
@@ -168,11 +168,11 @@
         <h2>Land on a pad from space</h2>
         <p class="task">Start 10 km up, falling, nose pointed at the planet. Touch down on a 25 m pad.</p>
         <ul class="rewards">
-          <li><b>+</b> closer to the pad centre</li>
-          <li><b>+</b> slower at touchdown (safe below 2.5 m/s)</li>
-          <li><b>+</b> nose pointing up, not spinning</li>
-          <li><b>+120</b> safe landing, <b>+80</b> more for a near-perfect one</li>
-          <li><b>&minus;</b> fuel burned; falling faster than the engine can stop</li>
+          <li><b>+</b> closer to the pad centre <span class="eq">(&minus;15 &times; log(1 + dist/pad_radius), at touchdown)</span></li>
+          <li><b>+</b> slower at touchdown (safe below 2.5 m/s) <span class="eq">(&minus;20 &times; log(1 + speed/v_safe))</span></li>
+          <li><b>+</b> nose pointing up <span class="eq">(&minus;30 per radian of tilt)</span>, not spinning <span class="eq">(&minus;6 per rad/s, capped at 5)</span></li>
+          <li><b>+120</b> safe landing, <b>+80</b> more for a near-perfect one <span class="eq">(&times; a Gaussian in distance, speed, tilt and spin together)</span></li>
+          <li><b>&minus;</b> fuel burned <span class="eq">(&minus;0.6 &times; throttle per second)</span>; falling faster than the engine can stop <span class="eq">(&minus;0.01 &times; excess sink rate per second)</span></li>
           <li><b>&minus;150</b> never reaching the ground</li>
         </ul>
         <p class="result">Learned from scratch: lands <b>99.8%</b> of test starts after 1000 generations.</p>
@@ -199,11 +199,10 @@
         <h2>Launch into orbit</h2>
         <p class="task">Start on the pad. Reach a circular orbit 3 km up, and stop rotating.</p>
         <ul class="rewards">
-          <li><b>+</b> orbit energy close to the target circle's</li>
-          <li><b>+</b> orbit round (eccentricity near 0) and lowest point above 2 km</li>
-          <li><b>+</b> in the right plane</li>
+          <li><b>+</b> orbit energy close to the target circle's, <b>+</b> round (eccentricity near 0) with lowest point above 2 km, <b>+</b> in the right plane
+            <span class="eq">(each error e enters as &minus;100 &times; e/e_pad &minus; 10 &times; log(1 + e/scale), paid every step and again at the end)</span></li>
           <li><b>+100</b> stable orbit (2&ndash;4 km) at the end of 200 s</li>
-          <li><b>&minus;</b> fuel burned; <b>&minus;2</b> per radian the rocket turns</li>
+          <li><b>&minus;</b> fuel burned <span class="eq">(&minus;0.3 &times; throttle per second)</span>; <b>&minus;2</b> per radian the rocket turns</li>
           <li><b>&minus;30</b> crashing, escaping, or rotating faster than 0.25 rad/s</li>
         </ul>
         <p class="result">The first networks reached orbit but <b>tumbled ~5 turns</b> on the way up. Fix: imitate a smooth autopilot, then RL with the spin limit: <b>100%</b> stable orbits, turning 3.8 rad instead of 33, on <b>35% less fuel</b>.</p>
@@ -230,9 +229,10 @@
         <h2>Leave orbit toward planet B</h2>
         <p class="task">A classical planner picks the launch window and the escape velocity that leads to B. The network does the burn.</p>
         <ul class="rewards">
-          <li><b>+</b> escape velocity close to the target (size and direction)</li>
+          <li><b>+</b> escape velocity close to the target (size and direction)
+            <span class="eq">(&minus;100 &times; error/start_error &minus; 10 &times; log(1 + error/0.3 m/s))</span></li>
           <li><b>+100</b> within 1 m/s and not spinning</li>
-          <li><b>&minus;</b> fuel burned; spinning</li>
+          <li><b>&minus;</b> fuel burned <span class="eq">(&minus;0.3 &times; throttle per second)</span>; spinning <span class="eq">(&minus;0.5 &times; |spin| per second)</span></li>
           <li><b>&minus;100</b> hitting the planet</li>
           <li>First 3 tries learned to <b>never fire the engine</b>; fixed by capping penalties and a curriculum</li>
         </ul>
