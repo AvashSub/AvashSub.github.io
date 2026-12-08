@@ -300,6 +300,7 @@
       <h2>Training curves</h2>
       <img class="training-fig" src="media/training_curves.png" alt="Held-out success rate over training generations, for the launch, departure and landing networks" loading="lazy">
       <p class="task small">Launch started from an untrained network (0% ever reached orbit) and climbed to 100% within ~60 generations of evolution strategies. Departure and landing were fine-tuned from an already-competent start (behaviour cloning, and the phase-1 landing network), so their curves start high and inch upward rather than climbing from zero.</p>
+      <p class="task small"><strong>How much flying it took:</strong> landing &asymp;1.5M episodes, launch &asymp;470K (behaviour cloning + RL), departure &asymp;1.8M, arrival &asymp;465K &mdash; about <strong>4.3 million simulated flights</strong> in all, roughly 8 billion simulated seconds of rocket time, run as thousands of parallel environments rather than one at a time.</p>
       <h3>Limitations of RL here</h3>
       <ul class="rewards small">
         <li>Reward shaping was most of the work: untuned rewards gave spinning, stalling or sign-flip exploits before they gave good flight</li>
