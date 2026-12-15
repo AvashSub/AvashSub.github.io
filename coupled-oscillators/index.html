@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>2D Coupled Harmonic Oscillators | Avash</title>
-  <meta name="description" content="Portfolio project: 2D coupled harmonic oscillators.">
-  <link rel="stylesheet" href="../style.css?v=8">
+  <meta name="description" content="Masses on springs in a square box, from 1 to 9 masses: the grids have distinct normal modes but are hugely degenerate, and tension breaks the degeneracy.">
+  <link rel="stylesheet" href="../style.css?v=9">
   <script>
     window.MathJax = { tex: { inlineMath: [['$', '$'], ['\\(', '\\)']] } };
   </script>
@@ -23,18 +23,142 @@
     </nav>
   </header>
 
-  <main>
+  <main class="blog">
     <p class="crumb"><a href="../#projects">&larr; All projects</a></p>
     <section class="hero hero-sub">
       <p class="eyebrow">Project 1</p>
-      <h1>2D Coupled Harmonic Oscillators</h1>
+      <h1>2D coupled harmonic oscillators</h1>
+      <p class="lead">Masses on springs in a square box, from 1 to 9 masses. The grids have distinct normal modes, but most of them hide behind degeneracy until the springs are put under tension.</p>
     </section>
-    <section class="section"><p class="section-note">Coming soon.</p></section>
+
+    <section class="phase">
+      <p class="eyebrow">Question</p>
+      <h2>Do 2D spring systems have distinct normal modes?</h2>
+      <p class="task">Do 2D coupled spring systems have distinct normal modes, and how does the mode structure change as the system grows from 1 &rarr; 2 &rarr; 4 &rarr; 9 masses?</p>
+    </section>
+
+    <section class="phase">
+      <p class="eyebrow">Method</p>
+      <h2>Simulate the full motion, compare with theory</h2>
+      <ul class="rewards">
+        <li><b>Setup:</b> masses on an evenly spaced $n_x \times n_y$ grid in a $3\times3$ square box (1&times;1, 2&times;1, 2&times;2, 3&times;3). Springs join nearest neighbours, and the outer masses are tied to the walls, so every mass has 4 springs. Units: $k = m = 1$, so frequencies are in units of $\sqrt{k/m}$. At rest every spring is at its natural length.</li>
+        <li><b>Equations of motion:</b> Newton's law with Hooke springs acting along their own (moving) length, $m_i\ddot{\mathbf r}_i = \sum_{s\ni i} -k(L_s - L_{0,s})\hat{\mathbf u}_s + \mathbf F_i(t)$. They are integrated in full (nonlinear) with <code>scipy.integrate.solve_ivp</code>, method DOP853, rtol $10^{-10}$.</li>
+        <li><b>Normal modes:</b> the stiffness matrix $K = -\partial \mathbf F/\partial \mathbf r$ comes from finite differences of the simulation's own force function. Solving $K\mathbf v = \omega^2 M\mathbf v$ gives the modes, which are compared with the analytic result below.</li>
+        <li><b>Theory:</b> to first order, an unstretched spring does not resist sideways motion. So every row is an independent 1D chain in $x$, and every column is one in $y$: $\omega_p = 2\sin\big(p\pi/2(N+1)\big)$, $p = 1,\dots,N$.</li>
+        <li><b>Simulation test:</b> kick one corner mass slightly, integrate to $t = 600$, and Fourier-transform the motion.</li>
+      </ul>
+      <figure class="fig">
+        <img src="media/systems_at_rest.png" alt="The four systems at rest: 1, 2, 4 and 9 masses on springs inside a square box" loading="lazy">
+        <figcaption>The four systems at rest. Zigzags are springs; the box walls are fixed.</figcaption>
+      </figure>
+    </section>
+
+    <section class="phase">
+      <p class="eyebrow">Results</p>
+      <h2>Distinct modes, heavy degeneracy</h2>
+      <p class="task">An $N\times N$ grid has $2N^2$ modes but only $N$ distinct frequencies, each $2N$-fold degenerate. The numerical eigenfrequencies match the formula to $10^{-6}$.</p>
+      <table class="mode-table">
+        <thead><tr><th>system</th><th>modes</th><th>distinct frequencies (degeneracy)</th></tr></thead>
+        <tbody>
+          <tr><td>1 mass</td><td>2</td><td>1.414 (&times;2)</td></tr>
+          <tr><td>2 masses</td><td>4</td><td>1.000 (&times;1), 1.414 (&times;2), 1.732 (&times;1)</td></tr>
+          <tr><td>4 masses</td><td>8</td><td>1.000 (&times;4), 1.732 (&times;4)</td></tr>
+          <tr><td>9 masses</td><td>18</td><td>0.765 (&times;6), 1.414 (&times;6), 1.848 (&times;6)</td></tr>
+        </tbody>
+      </table>
+      <figure class="fig narrow">
+        <img src="media/mode_spectra.png" alt="Normal-mode spectra of the four systems; bar height is the degeneracy" loading="lazy">
+        <figcaption>Spectrum of each system. Bar height is the degeneracy.</figcaption>
+      </figure>
+
+      <h3>Mode shapes</h3>
+      <p class="task">The three distinct 9-mass modes are the 1D chain modes of a single row: all in phase, outer pair opposite, and alternating.</p>
+      <figure class="fig">
+        <img src="media/mode_shapes_9.png" alt="The three distinct mode shapes of the 9-mass grid, drawn as arrows on the bottom row" loading="lazy">
+        <figcaption>9 masses: the 3 distinct mode shapes. Any row (or any column, in $y$) gives the same frequencies.</figcaption>
+      </figure>
+
+      <h3>The simulation finds the same modes</h3>
+      <p class="task">Fourier peaks of the full nonlinear motion sit on the predicted lines. For 9 masses the peaks are at 0.764, 1.413, 1.842, against predicted 0.765, 1.414, 1.848 (resolution 0.01). The tiny side peaks are nonlinear combination tones, about $10^{-4}$ of the main peaks.</p>
+      <figure class="fig narrow">
+        <img src="media/kick_spectra.png" alt="Fourier spectra of a corner kick for each system, with predicted normal modes as dashed lines" loading="lazy">
+        <figcaption>Power spectrum after a corner kick (log scale). Dashed lines are the predicted normal modes.</figcaption>
+      </figure>
+
+      <h3>Rows really are independent</h3>
+      <p class="task">Kick the corner of the 9-mass grid and only its row (in $x$) and its column (in $y$) move. Motion elsewhere is $9\times10^{-4}$ for a 0.02 kick, and it falls 5.5&times; when the kick is halved. A linear coupling would fall only 2&times;, so the leak is a nonlinear effect.</p>
+    </section>
+
+    <section class="phase">
+      <p class="eyebrow">Breaking the degeneracy</p>
+      <h2>Tension couples the rows</h2>
+      <p class="task">Pre-stretching every spring ($L_0 = (1-s)L$) gives it a sideways stiffness $ks$, which couples the rows. For 9 masses the 3 six-fold levels split into 9 two-fold levels, following $\omega_x^2 = 4\sin^2(p\theta) + 4s\sin^2(q\theta)$ with $\theta = \pi/2(n+1)$ (numerics match to $10^{-10}$). The remaining pairs are exactly the $x\leftrightarrow y$ partners required by the square's symmetry.</p>
+      <figure class="fig narrow">
+        <img src="media/degeneracy_splitting.png" alt="Frequencies of the 9-mass grid against stretch: three six-fold levels splitting into nine two-fold levels" loading="lazy">
+        <figcaption>9 masses: normal-mode frequencies against the stretch $s$.</figcaption>
+      </figure>
+      <p class="task">In the animation, a corner kick stays in its row with no tension and spreads through the whole grid with $s = 0.3$.</p>
+      <figure class="fig narrow">
+        <img src="media/kick_tension.gif" alt="Animation of a corner kick in the 9-mass grid, without tension (left) and with stretch 0.3 (right)" loading="lazy">
+        <figcaption>Corner kick, 9 masses. Left: $s = 0$. Right: $s = 0.3$.</figcaption>
+      </figure>
+      <figure class="fig">
+        <img src="media/rows_energy_transfer.png" alt="Maximum x displacement of each row over time, for stretch 0 and stretch 0.3" loading="lazy">
+        <figcaption>How far each row moves in $x$ over time. With no tension, the kicked row keeps almost all the motion; with $s = 0.3$ it spreads to all three rows.</figcaption>
+      </figure>
+    </section>
+
+    <section class="phase">
+      <p class="eyebrow">Sanity checks</p>
+      <h2>All pass, all in the notebook</h2>
+      <ul class="rewards">
+        <li>Zero net force on every mass at rest; every mass has exactly 4 springs.</li>
+        <li>Energy conserved to $6\times10^{-10}$ (relative) in free, nonlinear motion of the 9-mass grid.</li>
+        <li>Work&ndash;energy theorem with a driving force: $|\Delta E - W| = 3\times10^{-11}$.</li>
+        <li><b>$x \leftrightarrow y$ mirror symmetry:</b> push mass 0 along $x$, then along $y$, at resonance with damping $b = 0.05$ (displacements ~0.35, clearly nonlinear). For the square grids (1, 4, 9 masses), the $y$-push run equals the mirror image of the $x$-push run to $10^{-14}$. The 2-mass system is not square, and there the two responses differ by 0.37. That is the control: the check can fail.</li>
+        <li>The stiffness matrix is symmetric and positive definite (stable, conservative).</li>
+      </ul>
+      <figure class="fig">
+        <img src="media/symmetry_check.png" alt="Response to an x push and a y push for the 9-mass and 2-mass systems" loading="lazy">
+        <figcaption>The symmetry check. Square grid: the two responses coincide. 2-mass control: they differ.</figcaption>
+      </figure>
+    </section>
+
+    <section class="phase">
+      <p class="eyebrow">Takeaway</p>
+      <h2>What the modes were hiding</h2>
+      <p class="takeaway">Yes, the grids have distinct modes, but the unstretched square lattice hides most of them behind degeneracy: its rows and columns don't talk to each other. Add tension, and the modes separate until only the pairs protected by the square's symmetry remain.</p>
+      <p class="card-links"><a class="btn" href="https://github.com/AvashSub/COMP2026/blob/main/agentic/04_Mechanics_and_Electrostatics/coupled_oscillator.ipynb">Notebook on GitHub</a></p>
+    </section>
   </main>
 
   <footer class="site-footer">
     <p>PHYS 7321 Computational Physics, Fall 2026 &middot; Northeastern University</p>
   </footer>
 
+  <dialog class="zoom-box" aria-label="Enlarged graphic"></dialog>
+  <script>
+    // click (or press Enter on) a figure to see it enlarged; click again or press Esc to close
+    const box = document.querySelector(".zoom-box");
+    document.querySelectorAll(".fig img").forEach((fig) => {
+      fig.classList.add("zoomable");
+      fig.tabIndex = 0;
+      fig.title = "Click to enlarge";
+      const open = () => {
+        const w = fig.offsetWidth, h = fig.offsetHeight;
+        const copy = fig.cloneNode(true);
+        copy.classList.remove("zoomable");
+        copy.removeAttribute("title");
+        copy.style.width = copy.style.maxWidth = w + "px";
+        copy.style.margin = "0";
+        copy.style.zoom = Math.min(0.92 * innerWidth / w, 0.9 * innerHeight / h);
+        box.replaceChildren(copy);
+        box.showModal();
+      };
+      fig.addEventListener("click", open);
+      fig.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); open(); } });
+    });
+    box.addEventListener("click", () => box.close());
+  </script>
 </body>
 </html>

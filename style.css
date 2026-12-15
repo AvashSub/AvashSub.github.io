@@ -264,3 +264,15 @@ a.card-link .go { color: var(--accent); font-weight: 600; }
 
 /* same-size boxes for side-by-side clips; shorter videos are padded, never cropped */
 .clips-2 .clip video, .clips-3 .clip video { aspect-ratio: 960 / 864; object-fit: contain; }
+
+/* ---------- Coupled oscillators post: figures and tables ---------- */
+.fig { margin: 16px auto; max-width: 900px; }
+.fig img { display: block; width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--border); background: #fff; }
+.fig.narrow { max-width: 640px; }
+.fig figcaption { color: var(--muted); font-size: .9rem; margin-top: 6px; }
+.blog .num-list { max-width: 46em; padding-left: 1.2em; }
+.blog .num-list li { margin: 6px 0; }
+.mode-table { border-collapse: collapse; margin: 12px 0 16px; font-size: .95rem; max-width: 46em; width: 100%; }
+.mode-table th, .mode-table td { border-bottom: 1px solid var(--border); padding: 6px 10px; text-align: left; }
+.mode-table th { color: var(--muted); font-weight: 600; }
+.takeaway { max-width: 46em; font-size: 1.1rem; }
