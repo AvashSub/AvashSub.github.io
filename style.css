@@ -276,3 +276,4 @@ a.card-link .go { color: var(--accent); font-weight: 600; }
 .mode-table th, .mode-table td { border-bottom: 1px solid var(--border); padding: 6px 10px; text-align: left; }
 .mode-table th { color: var(--muted); font-weight: 600; }
 .takeaway { max-width: 46em; font-size: 1.1rem; }
+.mode-table td:first-child { white-space: nowrap; }

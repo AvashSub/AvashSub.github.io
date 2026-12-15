@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>2D Coupled Harmonic Oscillators | Avash</title>
-  <meta name="description" content="Masses on springs in a square box, from 1 to 9 masses: the grids have distinct normal modes but are hugely degenerate, and tension breaks the degeneracy.">
-  <link rel="stylesheet" href="../style.css?v=9">
+  <meta name="description" content="Masses on springs in a square box, from 1 to 9 masses: hugely degenerate normal modes, split by tension, a magnetic field (classical Zeeman effect) and Coulomb repulsion.">
+  <link rel="stylesheet" href="../style.css?v=10">
   <script>
     window.MathJax = { tex: { inlineMath: [['$', '$'], ['\\(', '\\)']] } };
   </script>
@@ -28,13 +28,14 @@
     <section class="hero hero-sub">
       <p class="eyebrow">Project 1</p>
       <h1>2D coupled harmonic oscillators</h1>
-      <p class="lead">Masses on springs in a square box, from 1 to 9 masses. The grids have distinct normal modes, but most of them hide behind degeneracy until the springs are put under tension.</p>
+      <p class="lead">Masses on springs in a square box, from 1 to 9 masses. The grids have distinct normal modes, but most of them hide behind degeneracy. Tension, a magnetic field and electric repulsion then break it step by step, 3 &rarr; 9 &rarr; 12 &rarr; 18 frequencies, and the magnetic step reproduces the classical Zeeman effect.</p>
     </section>
 
     <section class="phase">
       <p class="eyebrow">Question</p>
       <h2>Do 2D spring systems have distinct normal modes?</h2>
       <p class="task">Do 2D coupled spring systems have distinct normal modes, and how does the mode structure change as the system grows from 1 &rarr; 2 &rarr; 4 &rarr; 9 masses?</p>
+      <p class="task">Follow-up: what changes when the masses carry electric charge and sit in a magnetic field, or are hit by light?</p>
     </section>
 
     <section class="phase">
@@ -46,6 +47,7 @@
         <li><b>Normal modes:</b> the stiffness matrix $K = -\partial \mathbf F/\partial \mathbf r$ comes from finite differences of the simulation's own force function. Solving $K\mathbf v = \omega^2 M\mathbf v$ gives the modes, which are compared with the analytic result below.</li>
         <li><b>Theory:</b> to first order, an unstretched spring does not resist sideways motion. So every row is an independent 1D chain in $x$, and every column is one in $y$: $\omega_p = 2\sin\big(p\pi/2(N+1)\big)$, $p = 1,\dots,N$.</li>
         <li><b>Simulation test:</b> kick one corner mass slightly, integrate to $t = 600$, and Fourier-transform the motion.</li>
+        <li><b>Charges</b> (second half of the project): every mass gets $q = \pm1$, with a magnetic force $q\,\mathbf v\times B\hat{\mathbf z}$ and a Coulomb force of strength $g$ between every pair. The springs are stretched ($s = 0.3$). With $|q| = m = 1$ the cyclotron frequency is $\omega_c = qB/m = B$, and the field points out of the page. In every figure and animation, orange <b>+</b> is a positive charge and blue <b>&minus;</b> is a negative one.</li>
       </ul>
       <figure class="fig">
         <img src="media/systems_at_rest.png" alt="The four systems at rest: 1, 2, 4 and 9 masses on springs inside a square box" loading="lazy">
@@ -109,6 +111,77 @@
     </section>
 
     <section class="phase">
+      <p class="eyebrow">Charges and a magnetic field</p>
+      <h2>The classical Zeeman effect</h2>
+      <h3>One charge: a line splits in two</h3>
+      <p class="task">The field turns the mass's two equal modes into two circular ones: a slow counter-clockwise circle ($\omega_- = 1.516$) and a fast clockwise circle ($\omega_+ = 1.716$), $\omega_\pm = \sqrt{\omega_0^2 + \omega_c^2/4} \pm \omega_c/2$. The gap is exactly $\omega_c = qB/m$ (here 0.2), the normal Zeeman splitting. A straight swing is the sum of the two, so its direction slowly turns at $\omega_c/2$, like a Foucault pendulum.</p>
+      <div class="clips clips-1 wide">
+        <figure class="clip">
+          <video muted loop playsinline controls preload="none" poster="media/zeeman_one_mass.jpg"><source src="media/zeeman_one_mass.mp4" type="video/mp4"></video>
+          <figcaption>One charged mass in the field: the slow circular mode, the fast circular mode, and both together, which is a straight swing that slowly turns.</figcaption>
+        </figure>
+      </div>
+
+      <h3>All four systems</h3>
+      <p class="task">In the square grids every mass turns together. The 2-mass system is not square and has no degenerate pair to split, so it only wobbles: its sideways swing reaches 51% of the starting swing, against 99&ndash;100% for the squares.</p>
+      <div class="clips clips-1 wide">
+        <figure class="clip">
+          <video muted loop playsinline controls preload="none" poster="media/zeeman_systems.jpg"><source src="media/zeeman_systems.mp4" type="video/mp4"></video>
+          <figcaption>All charges +, field out of the page. Top: field off. Bottom: field on ($\omega_c = 0.2$).</figcaption>
+        </figure>
+      </div>
+      <table class="mode-table">
+        <thead><tr><th>system</th><th>modes</th><th>distinct: tension only</th><th>+ magnetic field ($\omega_c=0.2$)</th><th>+ Coulomb too ($g=0.1$)</th></tr></thead>
+        <tbody>
+          <tr><td>1 mass</td><td>2</td><td>1</td><td>2</td><td>2</td></tr>
+          <tr><td>2 masses</td><td>4</td><td>4</td><td>4</td><td>4</td></tr>
+          <tr><td>4 masses</td><td>8</td><td>4</td><td>6</td><td>8</td></tr>
+          <tr><td>9 masses</td><td>18</td><td>9</td><td>12</td><td>18</td></tr>
+        </tbody>
+      </table>
+      <figure class="fig">
+        <img src="media/zeeman_splitting.png" alt="Mode frequencies against magnetic field for 1, 2, 4 and 9 masses; some lines split by exactly the cyclotron frequency and others only shift" loading="lazy">
+        <figcaption>Mode frequencies against the field. Violet lines split by exactly $\omega_c$; grey lines only shift.</figcaption>
+      </figure>
+      <figure class="fig narrow">
+        <img src="media/zeeman_lines.gif" alt="Animated stick spectra of the distinct mode frequencies for each system as the field changes" loading="lazy">
+        <figcaption>The distinct frequencies of each system. Violet: pairs that split. Grey: pairs that only shift.</figcaption>
+      </figure>
+
+      <h3>The field splits only some pairs</h3>
+      <p class="task">It couples the $x$ and $y$ motion of the same mass, so only patterns that look the same in $x$ and $y$ ($p = q$) split: an $N\times N$ grid goes from $N^2$ to $N^2+N$ frequencies. Coulomb repulsion mixes different patterns and splits the rest. Some of those last gaps are very small (down to 0.0003).</p>
+      <figure class="fig narrow">
+        <img src="media/zeeman_coulomb.png" alt="Mode frequencies of 9 like charges against the Coulomb strength: 12 lines become 18" loading="lazy">
+        <figcaption>9 like charges in the field: 12 lines become 18 as the Coulomb strength $g$ grows.</figcaption>
+      </figure>
+
+      <h3>The simulation agrees</h3>
+      <p class="task">For all four systems, with the field off and on, the number of Fourier peaks equals the number of predicted frequencies, and every peak matches to within 0.0012 (resolution 0.0025).</p>
+      <figure class="fig narrow">
+        <img src="media/zeeman_spectra.png" alt="Fourier spectra of the four systems with the field off (grey) and on (violet)" loading="lazy">
+        <figcaption>Simulated spectra, field off (grey) and on (violet).</figcaption>
+      </figure>
+    </section>
+
+    <section class="phase">
+      <p class="eyebrow">Light on a crystal</p>
+      <h2>A toy salt crystal</h2>
+      <p class="task">Why salt absorbs one band of infrared light. Light pushes + and &minus; charges in opposite directions. With alternating charges, 92% of the absorption goes to a single mode at $\omega = 1.877$, where neighbours move oppositely. With 9 like charges, 97% goes to the mode at $\omega = 0.829$, where all masses move together. 8 of the 13 distinct frequencies absorb nothing at all.</p>
+      <div class="clips clips-1 wide">
+        <figure class="clip">
+          <video muted loop playsinline controls preload="none" poster="media/salt_light.jpg"><source src="media/salt_light.mp4" type="video/mp4"></video>
+          <figcaption>Uniform light on 9 like charges (left) and on 9 alternating charges (right).</figcaption>
+        </figure>
+      </div>
+      <figure class="fig">
+        <img src="media/salt_absorption.png" alt="Absorption spectra for like charges and alternating charges, with predicted shares marked" loading="lazy">
+        <figcaption>Absorption spectra. Circles are the predicted shares; the simulated peak heights match them to 0.0003.</figcaption>
+      </figure>
+      <h3>Limits</h3>
+      <p class="task">This is a 2D classical toy. It gives only the two outer Zeeman lines (the view along the field), not the unshifted middle line, and not the anomalous Zeeman effect, which needs electron spin. Real salt is 3D and its two ions have different masses.</p>
+    </section>
+
+    <section class="phase">
       <p class="eyebrow">Sanity checks</p>
       <h2>All pass, all in the notebook</h2>
       <ul class="rewards">
@@ -116,6 +189,10 @@
         <li>Energy conserved to $6\times10^{-10}$ (relative) in free, nonlinear motion of the 9-mass grid.</li>
         <li>Work&ndash;energy theorem with a driving force: $|\Delta E - W| = 3\times10^{-11}$.</li>
         <li><b>$x \leftrightarrow y$ mirror symmetry:</b> push mass 0 along $x$, then along $y$, at resonance with damping $b = 0.05$ (displacements ~0.35, clearly nonlinear). For the square grids (1, 4, 9 masses), the $y$-push run equals the mirror image of the $x$-push run to $10^{-14}$. The 2-mass system is not square, and there the two responses differ by 0.37. That is the control: the check can fail.</li>
+        <li><b>With charges and a magnetic field:</b> energy conserved to $10^{-11}$ (a magnetic force does no work).</li>
+        <li><b>The mirror test now fails, as it should:</b> with the field on, the mirrored run differs by 0.16. Flip the field as well and it agrees again to $5\times10^{-14}$.</li>
+        <li>Zeeman frequencies match the formula to $10^{-10}$, and the turning swing matches Larmor rotation to 0.3% of its amplitude.</li>
+        <li>Salt absorption: simulated peak heights match the predicted shares to 0.0003.</li>
         <li>The stiffness matrix is symmetric and positive definite (stable, conservative).</li>
       </ul>
       <figure class="fig">
@@ -127,7 +204,7 @@
     <section class="phase">
       <p class="eyebrow">Takeaway</p>
       <h2>What the modes were hiding</h2>
-      <p class="takeaway">Yes, the grids have distinct modes, but the unstretched square lattice hides most of them behind degeneracy: its rows and columns don't talk to each other. Add tension, and the modes separate until only the pairs protected by the square's symmetry remain.</p>
+      <p class="takeaway">Yes, the grids have distinct modes, but the unstretched square lattice hides most of them behind degeneracy: its rows and columns don't talk to each other. Each ingredient removes some of it: tension, then a magnetic field (the classical Zeeman effect), then electric repulsion, until all 18 modes of the 9-mass grid have their own frequency.</p>
       <p class="card-links"><a class="btn" href="https://github.com/AvashSub/COMP2026/blob/main/agentic/04_Mechanics_and_Electrostatics/coupled_oscillator.ipynb">Notebook on GitHub</a></p>
     </section>
   </main>
@@ -136,6 +213,14 @@
     <p>PHYS 7321 Computational Physics, Fall 2026 &middot; Northeastern University</p>
   </footer>
 
+  <script>
+    // play each clip while it is on screen, pause it when it scrolls away
+    const io = new IntersectionObserver((es) => es.forEach((e) => {
+      const v = e.target;
+      if (e.isIntersecting) { v.play().catch(() => {}); } else { v.pause(); }
+    }), { threshold: 0.5 });
+    document.querySelectorAll(".clip video").forEach((v) => io.observe(v));
+  </script>
   <dialog class="zoom-box" aria-label="Enlarged graphic"></dialog>
   <script>
     // click (or press Enter on) a figure to see it enlarged; click again or press Esc to close
