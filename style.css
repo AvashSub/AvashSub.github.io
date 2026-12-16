@@ -277,3 +277,16 @@ a.card-link .go { color: var(--accent); font-weight: 600; }
 .mode-table th { color: var(--muted); font-weight: 600; }
 .takeaway { max-width: 46em; font-size: 1.1rem; }
 .mode-table td:first-child { white-space: nowrap; }
+
+/* ---------- Project write-ups (.post): text and figures share one centered axis ---------- */
+.post .crumb, .post .hero-sub { max-width: 740px; margin-left: auto; margin-right: auto; }
+.post .crumb { margin-top: 28px; }
+.post .phase > * { max-width: 740px; margin-left: auto; margin-right: auto; }
+.post .phase > .fig { max-width: 900px; }
+.post .phase > .fig.narrow { max-width: 640px; }
+.post .phase > .clips { max-width: 760px; }
+.post .phase > .clips.wide { max-width: 900px; }
+.post .phase > .card-links { display: flex; }
+.post .phase h3 { margin: 1.6em auto .3em; }
+.check { border-left: 3px solid var(--accent); padding: 2px 0 2px 14px; color: var(--muted); font-size: .97rem; margin-top: 14px; margin-bottom: 14px; }
+.check b { color: var(--text); }

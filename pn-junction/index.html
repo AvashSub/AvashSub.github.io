@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Doping Profiles from C-V Curves | Avash</title>
-  <meta name="description" content="Portfolio project: doping profiles from C-V curves with a generative model.">
-  <link rel="stylesheet" href="../style.css?v=10">
+  <title>Doping Profiles from C-V Curves with a Generative Model | Avash</title>
+  <meta name="description" content="A variational autoencoder proposes doping profiles that reproduce a measured capacitance-voltage curve, and shows which depths the measurement can and cannot determine.">
+  <link rel="stylesheet" href="../style.css?v=12">
   <script>
     window.MathJax = { tex: { inlineMath: [['$', '$'], ['\\(', '\\)']] } };
   </script>
@@ -18,23 +18,119 @@
       <a class="brand" href="../">Avash</a>
       <ul>
         <li><a href="../">Home</a></li>
-        <li><a href="../coupled-oscillators/">2D Coupled Oscillators</a></li><li><a href="../rocket/">RL Rocket Lander</a></li><li><a href="../pn-junction/" aria-current="page">Doping from C-V</a></li>
+        <li><a href="../comp-physics/">Computational Physics</a></li>
       </ul>
     </nav>
   </header>
 
-  <main>
-    <p class="crumb"><a href="../#projects">&larr; All projects</a></p>
+  <main class="blog post">
+    <p class="crumb"><a href="../comp-physics/#projects">&larr; Computational Physics</a></p>
     <section class="hero hero-sub">
       <p class="eyebrow">Project 3</p>
-      <h1>Doping Profiles from C-V Curves with a Generative Model</h1>
+      <h1>Doping profiles from C-V curves with a generative model</h1>
+      <p class="lead">A variational autoencoder (VAE) proposes doping profiles that reproduce a measured capacitance-voltage curve, and shows which depths the measurement can and can't pin down.</p>
     </section>
-    <section class="section"><p class="section-note">Coming soon.</p></section>
+
+    <section class="phase">
+      <p class="eyebrow">Problem</p>
+      <h2>Can we run a C-V measurement backwards?</h2>
+      <p class="task">The capacitance of a p-n junction depends on how the dopants are spread out with depth. Given a measured capacitance-voltage (C-V) curve, can we recover the doping profile $N(x)$? There are two catches. Many different profiles give almost the same curve, and the textbook formula for going backwards amplifies noise. So the question is: <b>does a VAE-based search handle noisy C-V data better than direct differentiation?</b></p>
+    </section>
+
+    <section class="phase">
+      <p class="eyebrow">Method</p>
+      <h2>Simulate forwards, then search backwards</h2>
+      <ul class="rewards">
+        <li><b>The physics.</b> A one-sided $p^+n$ silicon junction at 300 K, in the depletion approximation, with $V_{bi} = 0.8$ V held fixed. Reverse voltage $V_R$ pushes the depletion edge $W$ deeper, so each voltage probes a different depth: $V_{bi}+V_R = \tfrac{q}{\varepsilon_s}\int_0^W x\,N(x)\,dx$ and $C = \varepsilon_s A/W$.</li>
+        <li><b>The direct way back.</b> $N(W) = 2\big/\big(q\,\varepsilon_s A^2\, d(1/C^2)/dV_R\big)$. It is exact without noise, but it takes a derivative, and it only covers the depths between $W(0)$ and $W(5\,\mathrm{V})$.</li>
+        <li><b>Training data.</b> 10,000 synthetic profiles from four families (uniform, linear ramp, Gaussian implant on a background, smooth step), doping between $10^{15}$ and $10^{17}$ cm$^{-3}$, on a 128-point grid over 3 &micro;m. Split 80 / 10 / 10 into train, validation and test.</li>
+        <li><b>The VAE.</b> It squeezes $\log_{10}N(x)$, 128 numbers, into just 4 latent numbers $z$ and rebuilds it. Small fully connected networks (PyTorch), loss = reconstruction error $+\ 0.01\times$ KL divergence, trained for 100 epochs with Adam.</li>
+        <li><b>The search.</b> Freeze the decoder. Start from 64 random $z$, decode each into a profile, simulate its C-V curve with a differentiable forward model, and nudge $z$ by gradient descent (500 steps) until the curve matches the target. Keep the candidates that re-simulate to within 1% of the target, and drop near-duplicates.</li>
+        <li><b>Baselines for noisy data.</b> The plain direct formula, and a smoothed version that fits a polynomial to $1/C^2$ and differentiates the fit. The polynomial degree (2) was picked on validation profiles, never on the test ones.</li>
+      </ul>
+      <figure class="fig">
+        <img src="media/forward_model.png" alt="Three doping profiles and the C-V curves they produce, with the depths the C-V curve can see shaded" loading="lazy">
+        <figcaption>Doping profile (top) and the C-V curve it produces (bottom). Each voltage probes a different depth. The grey band marks the depths the measurement can see.</figcaption>
+      </figure>
+      <p class="check"><b>Check.</b> For uniform doping, the forward model matches the analytic depletion width to $6\times10^{-4}$ and gives a straight line in $1/C^2$ versus $V_R$. Run the direct formula on a simulated curve and it returns the input profile, to 0.5% for uniform doping and 1.7% for a linear ramp.</p>
+    </section>
+
+    <section class="phase">
+      <p class="eyebrow">Results</p>
+      <h2>The VAE learns what doping profiles look like</h2>
+      <p class="task">Held-out profiles are rebuilt from their 4 latent numbers with an rms error of 0.026 decades, about 6% in doping. Random latent vectors decode into smooth, plausible profiles, which is what lets the search move through $z$ in small steps.</p>
+      <figure class="fig">
+        <img src="media/vae_training.png" alt="The VAE at five stages of training: reconstructions of held-out profiles on top, profiles decoded from the same random latent vectors below" loading="lazy">
+        <figcaption>The same VAE after 0, 1, 5, 20 and 100 epochs. Top: held-out profiles (black) and their rebuilds (orange). Bottom: the same 6 random latent vectors, decoded.</figcaption>
+      </figure>
+      <p class="check"><b>Check.</b> Reconstruction error on held-out profiles falls at every stage, from 1.03 untrained to 0.0024. All four latent numbers carry information (3.5 to 4.7 nats each), so nothing has collapsed, and only 0.3% of prior samples decode outside $10^{15}$&ndash;$10^{17}$ cm$^{-3}$.</p>
+
+      <h3>The search matches the curve, but only constrains the profile where the data look</h3>
+      <p class="task">Starting from 64 random guesses, the median C-V error drops from 37% to 15%, then 4.0%, then 0.5% after 500 steps. Nine distinct candidates survive for the target profile, all within 1% of its curve.</p>
+      <figure class="fig">
+        <img src="media/inverse_search.png" alt="The search at steps 0, 10, 50 and 500: candidate C-V curves collapsing onto the target, and decoded profiles collapsing onto the truth only inside the probed depth range" loading="lazy">
+        <figcaption>The search at four stages. Top: the 64 candidate curves against the target (grey). Bottom: their profiles against the true one (black). Inside the grey band they collapse onto the truth; outside it they fan out.</figcaption>
+      </figure>
+      <p class="task">That fan-out is the honest answer. Inside the depths the measurement probes (0.42&ndash;0.94 &micro;m), the candidates sit 0.008 decades from the true profile. Outside, they sit 0.35 decades away (a factor of 2.2), and they disagree with each other about 30 times more. The C-V curve can't tell those profiles apart, and the set of candidates shows it.</p>
+      <p class="check"><b>Check.</b> Every candidate is re-simulated and its curve error is reported (0.06% to 0.75%). The test also asserts that candidates are 5&times; more spread out where the data are silent than where they aren't. They are about 30&times;.</p>
+
+      <h3>With noisy data</h3>
+      <p class="task">Now the real question. I added Gaussian noise to the C-V curves of 40 held-out profiles and recovered each profile three ways. The score is the rms error of $N$ over the probed depths.</p>
+      <table class="mode-table">
+        <thead><tr><th>noise on $C$</th><th>plain direct formula</th><th>smoothed direct formula</th><th>VAE search</th></tr></thead>
+        <tbody>
+          <tr><td>0%</td><td>0.1% (0.4%)</td><td>0.3% (5.6%)</td><td>0.6% (1.9%)</td></tr>
+          <tr><td>0.1%</td><td>3.9% (5.4%)</td><td>0.3% (5.6%)</td><td>0.7% (1.9%)</td></tr>
+          <tr><td>0.3%</td><td>10.9% (17.7%)</td><td>0.8% (5.6%)</td><td>0.9% (2.4%)</td></tr>
+          <tr><td>1%</td><td>218% (695%)</td><td>1.8% (5.8%)</td><td>1.7% (3.5%)</td></tr>
+        </tbody>
+      </table>
+      <p class="task" style="margin-top:-6px"><small>Median error, with the 90th percentile in brackets.</small></p>
+      <figure class="fig">
+        <img src="media/noise_comparison.png" alt="Profile error against noise for the three methods, and one example profile at 1% noise" loading="lazy">
+        <figcaption>Left: error against noise. Right: one test profile at 1% noise. The plain estimate swings wildly; the other two follow the truth.</figcaption>
+      </figure>
+      <p class="task">Against plain differentiation, the VAE search wins decisively: at 1% noise the median error is 1.7% instead of 218%. Against a smoothed derivative the picture is more modest. The two tie on the median (smoothing is a little better at low noise, the VAE a little better at 1%), but the VAE has a much tighter tail, 3.5% against 5.8% at the 90th percentile, and it beat the smoothed fit on 60% of profiles at 1% noise. The smoothed fit also can't tell you what the data leave undetermined. The VAE search can.</p>
+      <p class="check"><b>Check.</b> The measured noise matches the requested level. Without noise the direct formula is accurate (it is the exact inverse of the forward model), and its error grows with noise at every step, as it should.</p>
+    </section>
+
+    <section class="phase">
+      <p class="eyebrow">Takeaway</p>
+      <h2>A set of answers beats a single answer</h2>
+      <p class="takeaway">A C-V curve doesn't determine a doping profile, only the part of it the depletion edge sweeps through. The VAE turns a search over 128 numbers into one over 4, keeps every guess a realistic profile, and returns several candidates whose disagreement marks exactly where the data are silent. Plain differentiation can't survive noise, and a smoothed derivative gets close on accuracy, but only the VAE search tells you what the measurement cannot.</p>
+      <h3>Limits</h3>
+      <p class="task">The data are synthetic, and the test profiles come from the same four families as the training set, which favors the VAE. Profiles unlike the training set aren't tested. The model has no breakdown, traps or incomplete ionization, $V_{bi}$ is held constant, and the smoothing degree is fixed across noise levels.</p>
+      <p class="card-links"><a class="btn" href="https://github.com/AvashSub/COMP2026/blob/main/agentic/12_GenerativeAI/pnjunction.ipynb">Notebook on GitHub</a></p>
+    </section>
   </main>
 
   <footer class="site-footer">
     <p>PHYS 7321 Computational Physics, Fall 2026 &middot; Northeastern University</p>
   </footer>
 
+  <dialog class="zoom-box" aria-label="Enlarged graphic"></dialog>
+  <script>
+    // click (or press Enter on) a figure to see it enlarged; click again or press Esc to close
+    const box = document.querySelector(".zoom-box");
+    document.querySelectorAll(".fig img").forEach((fig) => {
+      fig.classList.add("zoomable");
+      fig.tabIndex = 0;
+      fig.title = "Click to enlarge";
+      const open = () => {
+        const w = fig.offsetWidth, h = fig.offsetHeight;
+        const copy = fig.cloneNode(true);
+        copy.classList.remove("zoomable");
+        copy.removeAttribute("title");
+        copy.style.width = copy.style.maxWidth = w + "px";
+        copy.style.margin = "0";
+        copy.style.zoom = Math.min(0.92 * innerWidth / w, 0.9 * innerHeight / h);
+        box.replaceChildren(copy);
+        box.showModal();
+      };
+      fig.addEventListener("click", open);
+      fig.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); open(); } });
+    });
+    box.addEventListener("click", () => box.close());
+  </script>
 </body>
 </html>

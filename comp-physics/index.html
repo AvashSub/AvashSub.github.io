@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Avash | Computational Physics Portfolio</title>
+  <meta name="description" content="Portfolio for PHYS 7321 Computational Physics, Fall 2026, Northeastern University.">
+  <link rel="stylesheet" href="../style.css?v=12">
+
+  <!-- MathJax so you can write LaTeX like $m\ddot{x} = -kx$ anywhere on the page -->
+  <script>
+    window.MathJax = { tex: { inlineMath: [['$', '$'], ['\\(', '\\)']] } };
+  </script>
+  <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js"></script>
+</head>
+<body>
+
+  <header class="site-header">
+    <nav class="nav">
+      <a class="brand" href="../">Avash</a>
+      <ul>
+        <li><a href="../">Home</a></li>
+        <li><a href="#about">About</a></li>
+        <li><a href="#projects">Projects</a></li>
+        <li><a href="#contact">Links</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <main id="top">
+
+    <!-- HERO -->
+    <section class="hero">
+      <p class="eyebrow">PHYS 7321 &middot; Computational Physics &middot; Fall 2026</p>
+      <h1>Computational Physics Portfolio</h1>
+      <p class="lead">
+        Three projects grown from in-class agentic sessions, each pushed further with
+        simulation, analysis, and verification.
+      </p>
+      <p class="hero-links">
+        <a class="btn" href="#projects">See the projects</a>
+        <a class="btn btn-ghost" href="https://github.com/AvashSub/COMP2026">Course repo on GitHub</a>
+      </p>
+    </section>
+
+    <!-- ABOUT -->
+    <section id="about" class="section">
+      <h2>About</h2>
+      <p>
+        I'm Avash, an MS student in Applied Physics and Engineering at Northeastern University
+        (Microsystems, Materials, and Devices), graduating May 2027.
+</p>
+      <p>
+        <!-- TODO: Optionally add 1-2 sentences on what you wanted to get out of this course. -->
+      </p>
+    </section>
+
+    <!-- PROJECTS -->
+    <section id="projects" class="section">
+      <h2>Projects</h2>
+
+      <div class="grid">
+
+        <a class="card card-link" id="coupled-oscillators" href="../coupled-oscillators/">
+          <span class="eyebrow">Project 1</span>
+          <h3>2D Coupled Harmonic Oscillators</h3>
+          <p class="summary">Masses on springs in a square box, from 1 to 9. The grids hide most of their normal modes behind degeneracy. Tension, a magnetic field (the classical Zeeman effect) and electric repulsion bring them out.</p>
+          <span class="go">Open project &rarr;</span>
+        </a>
+        <a class="card card-link" id="rocket-lander" href="../rocket/">
+          <span class="eyebrow">Project 2</span>
+          <h3>Reinforcement Learning Rocket Lander</h3>
+          <p class="summary">A 3D rocket flown by neural networks trained with evolution strategies. It lands, reaches orbit, and flies between planets. Videos and a playable game.</p>
+          <span class="go">Open project &rarr;</span>
+        </a>
+        <a class="card card-link" id="pn-junction" href="../pn-junction/">
+          <span class="eyebrow">Project 3</span>
+          <h3>Doping Profiles from C-V Curves with a Generative Model</h3>
+          <p class="summary">A variational autoencoder proposes doping profiles that reproduce a measured capacitance-voltage curve, and shows which depths the data can and can&rsquo;t pin down.</p>
+          <span class="go">Open project &rarr;</span>
+        </a>
+      </div>
+    </section>
+
+    <!-- LINKS -->
+    <section id="contact" class="section">
+      <h2>Links</h2>
+      <ul class="link-list">
+        <li><a href="https://github.com/AvashSub">GitHub profile</a></li>
+        <li><a href="https://github.com/AvashSub/COMP2026">COMP2026 course repository</a></li>
+        <!-- <li><a href="mailto:you@northeastern.edu">Email</a></li> -->
+        <!-- <li><a href="https://www.linkedin.com/in/your-handle">LinkedIn</a></li> -->
+      </ul>
+    </section>
+
+  </main>
+
+  <footer class="site-footer">
+    <p>PHYS 7321 Computational Physics, Fall 2026 &middot; Northeastern University</p>
+  </footer>
+
+</body>
+</html>
