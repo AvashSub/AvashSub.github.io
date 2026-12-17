@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Doping Profiles from C-V Curves with a Generative Model | Avash</title>
-  <meta name="description" content="A variational autoencoder proposes doping profiles that reproduce a measured capacitance-voltage curve, and shows which depths the measurement can and cannot determine.">
-  <link rel="stylesheet" href="../style.css?v=12">
+  <meta name="description" content="A generative model recovers hidden doping profiles from noisy capacitance-voltage curves, with tested error bars and a live demo that shows where it works and where it fails.">
+  <link rel="stylesheet" href="../style.css?v=13">
   <script>
     window.MathJax = { tex: { inlineMath: [['$', '$'], ['\\(', '\\)']] } };
   </script>
@@ -28,78 +28,112 @@
     <section class="hero hero-sub">
       <p class="eyebrow">Project 3</p>
       <h1>Doping profiles from C-V curves with a generative model</h1>
-      <p class="lead">A variational autoencoder (VAE) proposes doping profiles that reproduce a measured capacitance-voltage curve, and shows which depths the measurement can and can't pin down.</p>
+      <p class="lead">A variational autoencoder (VAE) recovers hidden doping profiles from noisy capacitance-voltage curves, says how sure it is, and gets pushed until it breaks.</p>
     </section>
 
     <section class="phase">
       <p class="eyebrow">Problem</p>
       <h2>Can we run a C-V measurement backwards?</h2>
-      <p class="task">The capacitance of a p-n junction depends on how the dopants are spread out with depth. Given a measured capacitance-voltage (C-V) curve, can we recover the doping profile $N(x)$? There are two catches. Many different profiles give almost the same curve, and the textbook formula for going backwards amplifies noise. So the question is: <b>does a VAE-based search handle noisy C-V data better than direct differentiation?</b></p>
+      <p class="task">A p-n junction's capacitance depends on how its dopants are spread out with depth. Given a noisy capacitance-voltage (C-V) curve, can we recover the doping profile $N(x)$, and know when not to trust the answer?</p>
+    </section>
+
+    <section class="phase" id="demo">
+      <p class="eyebrow">Try it</p>
+      <h2>Hide a profile, see if the model finds it</h2>
+      <p class="task">Pick a doping profile, move the sliders, or <b>draw your own on the left plot</b>. The page simulates its C-V curve with 1% noise. The VAE sees only that curve, and infers the profile live in your browser. Click a shape again for fresh noise.</p>
+      <div class="demo">
+        <div id="presets">
+          <div class="demo-row">Shapes it trained on: <button type="button" data-p="uniform">uniform</button><button type="button" data-p="ramp">ramp</button><button type="button" data-p="implant">implant</button><button type="button" data-p="step">step</button></div>
+          <div class="demo-row">Shapes it never saw: <button type="button" data-p="double implant">double implant</button><button type="button" data-p="buried dip">buried dip</button><button type="button" data-p="thin spike">thin spike</button><button type="button" data-p="ripple">ripple</button></div>
+        </div>
+        <div class="demo-row" id="latents">The VAE's four numbers:
+          <label>z1<input type="range" min="-2.5" max="2.5" step="0.05" value="0" aria-label="latent number 1"></label><label>z2<input type="range" min="-2.5" max="2.5" step="0.05" value="0" aria-label="latent number 2"></label><label>z3<input type="range" min="-2.5" max="2.5" step="0.05" value="0" aria-label="latent number 3"></label><label>z4<input type="range" min="-2.5" max="2.5" step="0.05" value="0" aria-label="latent number 4"></label>
+        </div>
+        <div class="demo-plots">
+          <canvas id="plotN" role="img" aria-label="Doping profile against depth: the true profile and the inferred 90% band. Drag to draw a profile."></canvas>
+          <canvas id="plotC" role="img" aria-label="Capacitance against reverse voltage: the noisy measurement and the best-fitting model curve"></canvas>
+        </div>
+        <p class="demo-key"><span><i style="background:#1c2024"></i>true profile and noisy data</span><span><i style="background:#ff7f0e"></i>what the VAE infers (90% band)</span><span><i style="background:#d9d9d9"></i>depths the curve can see</span></p>
+        <p id="readout"></p>
+        <div class="tiles">
+          <div><b id="chi2">…</b>C-V misfit (&chi;&sup2; per point; alarm above 1.28)</div>
+          <div><b id="err">…</b>profile error over the visible depths</div>
+          <div><b id="inside">…</b>of the visible truth is inside the band</div>
+        </div>
+        <p class="verdict" id="verdict" aria-live="polite">Loading the model…</p>
+      </div>
     </section>
 
     <section class="phase">
       <p class="eyebrow">Method</p>
       <h2>Simulate forwards, then search backwards</h2>
       <ul class="rewards">
-        <li><b>The physics.</b> A one-sided $p^+n$ silicon junction at 300 K, in the depletion approximation, with $V_{bi} = 0.8$ V held fixed. Reverse voltage $V_R$ pushes the depletion edge $W$ deeper, so each voltage probes a different depth: $V_{bi}+V_R = \tfrac{q}{\varepsilon_s}\int_0^W x\,N(x)\,dx$ and $C = \varepsilon_s A/W$.</li>
-        <li><b>The direct way back.</b> $N(W) = 2\big/\big(q\,\varepsilon_s A^2\, d(1/C^2)/dV_R\big)$. It is exact without noise, but it takes a derivative, and it only covers the depths between $W(0)$ and $W(5\,\mathrm{V})$.</li>
-        <li><b>Training data.</b> 10,000 synthetic profiles from four families (uniform, linear ramp, Gaussian implant on a background, smooth step), doping between $10^{15}$ and $10^{17}$ cm$^{-3}$, on a 128-point grid over 3 &micro;m. Split 80 / 10 / 10 into train, validation and test.</li>
-        <li><b>The VAE.</b> It squeezes $\log_{10}N(x)$, 128 numbers, into just 4 latent numbers $z$ and rebuilds it. Small fully connected networks (PyTorch), loss = reconstruction error $+\ 0.01\times$ KL divergence, trained for 100 epochs with Adam.</li>
-        <li><b>The search.</b> Freeze the decoder. Start from 64 random $z$, decode each into a profile, simulate its C-V curve with a differentiable forward model, and nudge $z$ by gradient descent (500 steps) until the curve matches the target. Keep the candidates that re-simulate to within 1% of the target, and drop near-duplicates.</li>
-        <li><b>Baselines for noisy data.</b> The plain direct formula, and a smoothed version that fits a polynomial to $1/C^2$ and differentiates the fit. The polynomial degree (2) was picked on validation profiles, never on the test ones.</li>
+        <li><b>Physics.</b> One-sided $p^+n$ silicon junction, depletion approximation, $V_{bi} = 0.8$ V. More reverse voltage pushes the depletion edge $W$ deeper: $V_{bi}+V_R = \tfrac{q}{\varepsilon_s}\int_0^W x\,N(x)\,dx$ and $C = \varepsilon_s A/W$.</li>
+        <li><b>VAE.</b> Trained on 10,000 synthetic profiles from four families. It squeezes each 128-point profile into 4 numbers $z$ and rebuilds it.</li>
+        <li><b>Search.</b> Move $z$ until the decoded profile's simulated curve matches the data.</li>
+        <li><b>Error bars.</b> Instead of one best $z$, sample every $z$ in proportion to how well it explains the curve (tempered Monte Carlo).</li>
+        <li><b>Baselines.</b> The textbook formula $N(W) = 2\big/\big(q\,\varepsilon_s A^2\, d(1/C^2)/dV_R\big)$, plain and with a smoothed derivative.</li>
       </ul>
       <figure class="fig">
         <img src="media/forward_model.png" alt="Three doping profiles and the C-V curves they produce, with the depths the C-V curve can see shaded" loading="lazy">
-        <figcaption>Doping profile (top) and the C-V curve it produces (bottom). Each voltage probes a different depth. The grey band marks the depths the measurement can see.</figcaption>
+        <figcaption>Doping profiles (top) and their C-V curves (bottom). Each voltage probes a different depth; the curve sees only the grey band.</figcaption>
       </figure>
-      <p class="check"><b>Check.</b> For uniform doping, the forward model matches the analytic depletion width to $6\times10^{-4}$ and gives a straight line in $1/C^2$ versus $V_R$. Run the direct formula on a simulated curve and it returns the input profile, to 0.5% for uniform doping and 1.7% for a linear ramp.</p>
     </section>
 
     <section class="phase">
       <p class="eyebrow">Results</p>
-      <h2>The VAE learns what doping profiles look like</h2>
-      <p class="task">Held-out profiles are rebuilt from their 4 latent numbers with an rms error of 0.026 decades, about 6% in doping. Random latent vectors decode into smooth, plausible profiles, which is what lets the search move through $z$ in small steps.</p>
+      <h2>Four numbers are enough to describe a profile</h2>
+      <p class="task">Unseen profiles from the same families are rebuilt to about 6% in doping.</p>
       <figure class="fig">
         <img src="media/vae_training.png" alt="The VAE at five stages of training: reconstructions of held-out profiles on top, profiles decoded from the same random latent vectors below" loading="lazy">
-        <figcaption>The same VAE after 0, 1, 5, 20 and 100 epochs. Top: held-out profiles (black) and their rebuilds (orange). Bottom: the same 6 random latent vectors, decoded.</figcaption>
+        <figcaption>The VAE after 0, 1, 5, 20 and 100 epochs. Top: held-out profiles (black) and rebuilds (orange). Bottom: the same 6 random $z$, decoded.</figcaption>
       </figure>
-      <p class="check"><b>Check.</b> Reconstruction error on held-out profiles falls at every stage, from 1.03 untrained to 0.0024. All four latent numbers carry information (3.5 to 4.7 nats each), so nothing has collapsed, and only 0.3% of prior samples decode outside $10^{15}$&ndash;$10^{17}$ cm$^{-3}$.</p>
 
-      <h3>The search matches the curve, but only constrains the profile where the data look</h3>
-      <p class="task">Starting from 64 random guesses, the median C-V error drops from 37% to 15%, then 4.0%, then 0.5% after 500 steps. Nine distinct candidates survive for the target profile, all within 1% of its curve.</p>
+      <h3>The search finds the profile, but only where the data look</h3>
+      <p class="task">Over 500 steps, 64 random guesses close in on the curve (median error 37% &rarr; 0.5%). Their profiles agree inside the grey band and fan out beyond it.</p>
       <figure class="fig">
         <img src="media/inverse_search.png" alt="The search at steps 0, 10, 50 and 500: candidate C-V curves collapsing onto the target, and decoded profiles collapsing onto the truth only inside the probed depth range" loading="lazy">
-        <figcaption>The search at four stages. Top: the 64 candidate curves against the target (grey). Bottom: their profiles against the true one (black). Inside the grey band they collapse onto the truth; outside it they fan out.</figcaption>
+        <figcaption>The search at four stages: C-V curves (top) and the profiles behind them (bottom, truth in black).</figcaption>
       </figure>
-      <p class="task">That fan-out is the honest answer. Inside the depths the measurement probes (0.42&ndash;0.94 &micro;m), the candidates sit 0.008 decades from the true profile. Outside, they sit 0.35 decades away (a factor of 2.2), and they disagree with each other about 30 times more. The C-V curve can't tell those profiles apart, and the set of candidates shows it.</p>
-      <p class="check"><b>Check.</b> Every candidate is re-simulated and its curve error is reported (0.06% to 0.75%). The test also asserts that candidates are 5&times; more spread out where the data are silent than where they aren't. They are about 30&times;.</p>
 
-      <h3>With noisy data</h3>
-      <p class="task">Now the real question. I added Gaussian noise to the C-V curves of 40 held-out profiles and recovered each profile three ways. The score is the rms error of $N$ over the probed depths.</p>
-      <table class="mode-table">
-        <thead><tr><th>noise on $C$</th><th>plain direct formula</th><th>smoothed direct formula</th><th>VAE search</th></tr></thead>
-        <tbody>
-          <tr><td>0%</td><td>0.1% (0.4%)</td><td>0.3% (5.6%)</td><td>0.6% (1.9%)</td></tr>
-          <tr><td>0.1%</td><td>3.9% (5.4%)</td><td>0.3% (5.6%)</td><td>0.7% (1.9%)</td></tr>
-          <tr><td>0.3%</td><td>10.9% (17.7%)</td><td>0.8% (5.6%)</td><td>0.9% (2.4%)</td></tr>
-          <tr><td>1%</td><td>218% (695%)</td><td>1.8% (5.8%)</td><td>1.7% (3.5%)</td></tr>
-        </tbody>
-      </table>
-      <p class="task" style="margin-top:-6px"><small>Median error, with the 90th percentile in brackets.</small></p>
+      <h3>Noise ruins the textbook formula, not the search</h3>
+      <p class="task">At 1% noise the median error is <b>218%</b> for the plain formula and <b>1.7%</b> for the VAE. Smoothing the derivative gets the same median (1.8%), but its worst cases are worse: 5.8% against 3.5% at the 90th percentile.</p>
       <figure class="fig">
         <img src="media/noise_comparison.png" alt="Profile error against noise for the three methods, and one example profile at 1% noise" loading="lazy">
-        <figcaption>Left: error against noise. Right: one test profile at 1% noise. The plain estimate swings wildly; the other two follow the truth.</figcaption>
+        <figcaption>Left: error against noise. Right: one test profile at 1% noise.</figcaption>
       </figure>
-      <p class="task">Against plain differentiation, the VAE search wins decisively: at 1% noise the median error is 1.7% instead of 218%. Against a smoothed derivative the picture is more modest. The two tie on the median (smoothing is a little better at low noise, the VAE a little better at 1%), but the VAE has a much tighter tail, 3.5% against 5.8% at the 90th percentile, and it beat the smoothed fit on 60% of profiles at 1% noise. The smoothed fit also can't tell you what the data leave undetermined. The VAE search can.</p>
-      <p class="check"><b>Check.</b> The measured noise matches the requested level. Without noise the direct formula is accurate (it is the exact inverse of the forward model), and its error grows with noise at every step, as it should.</p>
+
+      <h3>Error bars that mean what they say</h3>
+      <p class="task">A 90% band should hold the truth 90% of the time. My first version was overconfident: below the visible depths it managed <b>65%</b>. Matching the prior to the training data and counting the decoder's own error as noise raised that to <b>86%</b>, with 94% inside the visible depths.</p>
+      <figure class="fig">
+        <img src="media/posterior.png" alt="Inferred 90% bands for three test profiles, and how often the truth falls inside the band before and after the corrections" loading="lazy">
+        <figcaption>Left: 90% bands for three test profiles. They are tight where the data look and open up below. Right: how often the truth is inside, over 200 profiles.</figcaption>
+      </figure>
+
+      <h3>Where it breaks</h3>
+      <p class="task">I fed it four shapes it never trained on. It gets nearly all of them wrong (more than 10% off). For dips, spikes and ripples the curve never fit, so all 600 cases raised the alarm. The <b>double implant</b> is the dangerous one: in <b>21%</b> of cases the curve fits and the profile is still wrong.</p>
+      <figure class="fig">
+        <img src="media/stress_test.png" alt="Four unfamiliar profile shapes with the inferred bands, and a scatter plot of profile error against C-V misfit with the silent failures highlighted" loading="lazy">
+        <figcaption>Top: a typical case of each shape (for the double implant, a typical silent failure). There the first peak stops the depletion edge before it reaches the second, so the curve can't show it. Bottom: 200 cases per shape. Red zone: wrong with no warning.</figcaption>
+      </figure>
+
+      <details class="more">
+        <summary>Checks behind these results</summary>
+        <ul class="rewards">
+          <li>Uniform doping reproduces the analytic depletion width to $6\times10^{-4}$, and the textbook formula inverts the simulator to 0.5% (uniform) and 1.7% (ramp) without noise.</li>
+          <li>All four latent numbers are used (3.5 to 4.7 nats each), and only 0.3% of random $z$ decode outside $10^{15}$&ndash;$10^{17}$ cm$^{-3}$.</li>
+          <li>The sampler passes a self-test: when the truth comes from the model itself, its 90% bands hold it 88&ndash;89% of the time.</li>
+          <li>The alarm is set on validation profiles to ring for 5% of good cases. On the test set it rings for 8%, and 2% of familiar profiles are more than 10% off.</li>
+          <li>The demo's JavaScript gives the same C-V curves as the Python notebook to 4 parts in a million.</li>
+        </ul>
+      </details>
     </section>
 
     <section class="phase">
       <p class="eyebrow">Takeaway</p>
-      <h2>A set of answers beats a single answer</h2>
-      <p class="takeaway">A C-V curve doesn't determine a doping profile, only the part of it the depletion edge sweeps through. The VAE turns a search over 128 numbers into one over 4, keeps every guess a realistic profile, and returns several candidates whose disagreement marks exactly where the data are silent. Plain differentiation can't survive noise, and a smoothed derivative gets close on accuracy, but only the VAE search tells you what the measurement cannot.</p>
-      <h3>Limits</h3>
-      <p class="task">The data are synthetic, and the test profiles come from the same four families as the training set, which favors the VAE. Profiles unlike the training set aren't tested. The model has no breakdown, traps or incomplete ionization, $V_{bi}$ is held constant, and the smoothing degree is fixed across noise levels.</p>
+      <h2>A good fit is not proof</h2>
+      <p class="takeaway">The VAE survives noise that ruins the textbook formula, and its bands show which depths the data can't see. But it can only imagine shapes it was trained on. Usually a bad fit gives it away. For double implants, sometimes nothing does.</p>
+      <p class="task"><b>Limits.</b> Synthetic data only, with a known noise level. No breakdown, traps or incomplete ionization, and $V_{bi}$ is held constant.</p>
       <p class="card-links"><a class="btn" href="https://github.com/AvashSub/COMP2026/blob/main/agentic/12_GenerativeAI/pnjunction.ipynb">Notebook on GitHub</a></p>
     </section>
   </main>
@@ -107,6 +141,9 @@
   <footer class="site-footer">
     <p>PHYS 7321 Computational Physics, Fall 2026 &middot; Northeastern University</p>
   </footer>
+
+  <script src="inference.js"></script>
+  <script src="demo.js"></script>
 
   <dialog class="zoom-box" aria-label="Enlarged graphic"></dialog>
   <script>

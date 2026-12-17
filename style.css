@@ -290,3 +290,25 @@ a.card-link .go { color: var(--accent); font-weight: 600; }
 .post .phase h3 { margin: 1.6em auto .3em; }
 .check { border-left: 3px solid var(--accent); padding: 2px 0 2px 14px; color: var(--muted); font-size: .97rem; margin-top: 14px; margin-bottom: 14px; }
 .check b { color: var(--text); }
+
+/* ---------- p-n junction post: interactive demo ---------- */
+.post .phase > .demo { max-width: 900px; }
+.demo { border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; margin: 16px auto; }
+.demo-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; font-size: .9rem; color: var(--muted); }
+.demo button { font: inherit; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer; }
+.demo button:hover { border-color: var(--accent); }
+.demo button[aria-pressed="true"] { background: var(--text); border-color: var(--text); color: #fff; }
+.demo-plots { display: grid; gap: 14px; grid-template-columns: 1fr; }
+.demo canvas { width: 100%; height: 300px; display: block; }
+#plotN { cursor: crosshair; touch-action: none; }
+.demo-key { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: .85rem; color: var(--muted); margin: 8px 0 0; }
+.demo-key i { display: inline-block; width: 18px; height: 10px; margin-right: 6px; border-radius: 2px; }
+#readout { min-height: 1.6em; font-size: .85rem; color: var(--muted); margin: 4px 0 8px; }
+.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.tiles div { border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; font-size: .82rem; color: var(--muted); line-height: 1.35; }
+.tiles b { display: block; font-size: 1.45rem; color: var(--text); }
+.verdict { margin: 12px 0 0; padding: 10px 14px; border-radius: 8px; background: #f4f5f6; font-weight: 600; }
+.verdict.good { background: #e8f5ec; } .verdict.warn { background: var(--wip-bg); } .verdict.bad { background: #fdeaea; }
+#latents label { flex: 1 1 120px; display: flex; align-items: center; gap: 6px; }
+#latents input { flex: 1; min-width: 0; accent-color: #ff7f0e; }
+@media (min-width: 760px) { .demo-plots { grid-template-columns: 1fr 1fr; } }
