@@ -13,9 +13,10 @@
     const box = { l: 50, r: w - 10, t: 24, b: h - 38 };
     const X = (x) => box.l + ((x - xr[0]) / (xr[1] - xr[0])) * (box.r - box.l);
     const Y = (y) => box.b - ((y - yr[0]) / (yr[1] - yr[0])) * (box.b - box.t);
-    g.strokeStyle = "#e3e5e8"; g.fillStyle = MUTED; g.lineWidth = 1;
+    g.strokeStyle = "#9aa1a9"; g.fillStyle = MUTED; g.lineWidth = 1;
+    g.beginPath(); g.moveTo(box.l, box.t); g.lineTo(box.l, box.b); g.lineTo(box.r, box.b); g.stroke();   // axes only, no grid
     for (const y of yt) {
-      g.beginPath(); g.moveTo(box.l, Y(y)); g.lineTo(box.r, Y(y)); g.stroke();
+      g.beginPath(); g.moveTo(box.l - 4, Y(y)); g.lineTo(box.l, Y(y)); g.stroke();   // tick mark
       g.textAlign = "right"; g.fillText(log ? "10" : y, box.l - (log ? 18 : 6), Y(y) + 4);
       if (log) { g.font = "9px system-ui, sans-serif"; g.fillText(y, box.l - 6, Y(y) - 2); g.font = "12px system-ui, sans-serif"; }
     }
