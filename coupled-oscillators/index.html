@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>2D Coupled Harmonic Oscillators | Avash</title>
   <meta name="description" content="Masses on springs in a square box, from 1 to 9 masses: hugely degenerate normal modes, split by tension, a magnetic field (the classical Zeeman effect) and Coulomb repulsion.">
-  <link rel="stylesheet" href="../style.css?v=12">
+  <link rel="stylesheet" href="../style.css?v=13">
   <script>
     window.MathJax = { tex: { inlineMath: [['$', '$'], ['\\(', '\\)']] } };
   </script>
@@ -38,20 +38,84 @@
     </section>
 
     <section class="phase">
+      <p class="eyebrow">Background</p>
+      <h2>Coupled springs in four steps</h2>
+      <p class="task">Everything on this page uses $k = m = 1$, so frequencies are in units of $\sqrt{k/m}$.</p>
+      <div class="info">
+
+          <!-- 1 -->
+          <div class="panel">
+            <div class="ph"><span class="num">1</span><h3>Coupled springs</h3></div>
+            <div class="art"><svg id="svg1" viewBox="0 0 360 96" role="img" aria-label="Two masses joined by three springs between two walls. The left mass is pulled and its motion passes back and forth between the two masses."></svg></div>
+            <p>Masses joined by springs can't move alone. <b>Pull the red one</b>, and the springs hand its motion to the neighbour and back again.</p>
+          </div>
+
+          <!-- 2 -->
+          <div class="panel">
+            <div class="ph"><span class="num">2</span><h3>Resonant frequency</h3></div>
+            <div class="art"><svg id="svg2" viewBox="0 0 360 96" role="img" aria-label="A resonance curve: the amplitude of a driven spring against drive frequency, peaking sharply at the natural frequency omega zero."></svg></div>
+            <p>A spring and mass swing at their own <b>natural frequency</b>, $\omega_0=\sqrt{k/m}$. Push at that rhythm and the swings pile up. That peak is <b>resonance</b>.</p>
+          </div>
+
+          <!-- 3 -->
+          <div class="panel">
+            <div class="ph"><span class="num">3</span><h3>Normal modes</h3></div>
+            <div class="art"><svg id="svg3" viewBox="0 0 360 150" role="img" aria-label="The two normal modes of two masses: both moving together at frequency 1, and moving oppositely at frequency root three."></svg></div>
+            <p>The tangle in step 1 is just <b>two simple patterns added together</b>. In a <b>normal mode</b>, every mass swings at one shared frequency.</p>
+          </div>
+
+          <!-- 4 -->
+          <div class="panel">
+            <div class="ph"><span class="num">4</span><h3>Degeneracy</h3></div>
+            <div class="art"><svg id="svg4" viewBox="0 0 360 150" role="img" aria-label="Bar chart of the 3 by 3 grid: three distinct frequencies, 0.765, 1.414 and 1.848, each shared by six modes."></svg></div>
+            <p>Different modes can share one frequency: they're <b>degenerate</b>. The 9-mass grid has 18 modes but only 3 frequencies. This project is about <b>pulling them apart</b>.</p>
+          </div>
+        </div>
+
+    </section>
+
+    <section class="phase">
       <p class="eyebrow">Method</p>
       <h2>Simulate the full motion, compare with theory</h2>
-      <ul class="rewards">
-        <li><b>Setup.</b> Masses sit on an evenly spaced grid in a $3\times3$ box (1&times;1, 2&times;1, 2&times;2, 3&times;3). Springs join neighbours and tie the outer masses to the walls, so every mass has four springs. Units are $k = m = 1$, so frequencies come out in units of $\sqrt{k/m}$. At rest, every spring sits at its natural length.</li>
-        <li><b>Motion.</b> Newton's law with Hooke springs that act along their own, moving, length: $m_i\ddot{\mathbf r}_i = \sum_{s\ni i} -k(L_s - L_{0,s})\hat{\mathbf u}_s + \mathbf F_i(t)$. I integrate the full nonlinear equations with <code>scipy.integrate.solve_ivp</code> (DOP853, rtol $10^{-10}$).</li>
-        <li><b>Normal modes.</b> The stiffness matrix $K = -\partial \mathbf F/\partial \mathbf r$ comes from finite differences of the simulation's own force function. Solving $K\mathbf v = \omega^2 M\mathbf v$ gives the modes.</li>
-        <li><b>Theory to compare against.</b> An unstretched spring barely resists sideways motion, so every row is an independent 1D chain in $x$, and every column is one in $y$: $\omega_p = 2\sin\big(p\pi/2(N+1)\big)$, $p = 1,\dots,N$.</li>
-        <li><b>Simulation test.</b> Kick one corner mass slightly, run to $t = 600$, and Fourier-transform the motion.</li>
-        <li><b>Charges</b> (second half of the project). Every mass gets $q = \pm1$, with a magnetic force $q\,\mathbf v\times B\hat{\mathbf z}$ and a Coulomb force of strength $g$ between every pair. The springs are stretched ($s = 0.3$). With $|q| = m = 1$ the cyclotron frequency is $\omega_c = qB/m = B$, and the field points out of the page. In every figure and animation, orange <b>+</b> is a positive charge and blue <b>&minus;</b> is a negative one.</li>
-      </ul>
+
+      <h3>1. Set up the system</h3>
+      <p class="task">Masses sit on an evenly spaced grid in a $3\times3$ box (1&times;1, 2&times;1, 2&times;2, 3&times;3). Springs join neighbours and tie the outer masses to the walls, so every mass has four springs. At rest, every spring sits at its natural length.</p>
       <figure class="fig">
         <img src="media/systems_at_rest.png" alt="The four systems at rest: 1, 2, 4 and 9 masses on springs inside a square box" loading="lazy">
         <figcaption>The four systems at rest. Zigzags are springs; the box walls are fixed.</figcaption>
       </figure>
+
+      <h3>2. Write down the motion</h3>
+      <p class="task">Newton's law, with Hooke springs that act along their own, moving, length. This is the full nonlinear problem, not the small-oscillation approximation.</p>
+      <div class="eqn">$$m_i\,\ddot{\mathbf r}_i=\sum_{s\ni i}-k\,(L_s-L_{0,s})\,\hat{\mathbf u}_s+\mathbf F_i(t)$$</div>
+
+      <h3>3. Integrate it numerically</h3>
+      <p class="task">There is no closed-form solution, so I step the equations forward in time. I rewrite them as first-order equations and hand them to <code>scipy.integrate.solve_ivp</code> (DOP853, rtol $10^{-10}$).</p>
+      <div class="eqn">$$\dot{\mathbf r}=\mathbf v,\qquad \dot{\mathbf v}=\mathbf a(\mathbf r,t)$$</div>
+
+      <h3>4. Find the normal modes</h3>
+      <p class="task">The stiffness matrix comes from finite differences of the simulation's own force function, so it can't disagree with the simulation. Its eigenvectors are the mode shapes, and its eigenvalues give the frequencies.</p>
+      <div class="eqn">$$K=-\frac{\partial\mathbf F}{\partial\mathbf r},\qquad K\mathbf v=\omega^2 M\mathbf v$$</div>
+      <figure class="fig">
+        <img src="media/mode_shapes_9.png" alt="The three distinct mode shapes of the 9-mass grid, drawn as arrows on the bottom row" loading="lazy">
+        <figcaption>9 masses: the 3 distinct mode shapes. Any row (or any column, in $y$) gives the same frequencies.</figcaption>
+      </figure>
+
+      <h3>5. Compare with theory</h3>
+      <p class="task">An unstretched spring barely resists sideways motion, so every row is an independent 1D chain in $x$, and every column is one in $y$. A chain of $N$ masses has a known answer:</p>
+      <div class="eqn">$$\omega_p=2\sin\!\Big(\frac{p\pi}{2(N+1)}\Big),\qquad p=1,\dots,N$$</div>
+
+      <h3>6. Test the simulation itself</h3>
+      <p class="task">Kick one corner mass slightly, run to $t = 600$, and Fourier-transform the motion. If the simulation is right, the peaks land on the predicted modes.</p>
+      <figure class="fig narrow">
+        <img src="media/kick_spectra.png" alt="Fourier spectra of a corner kick for each system, with predicted normal modes as dashed lines" loading="lazy">
+        <figcaption>Power spectrum after a corner kick (log scale). Dashed lines are the predicted normal modes.</figcaption>
+      </figure>
+
+      <h3>7. Add charges and a field</h3>
+      <p class="task">For the second half of the project, every mass gets a charge $q = \pm1$. A magnetic field $B\hat{\mathbf z}$ adds a sideways force, and a Coulomb force of strength $g$ acts between every pair. The springs are also pre-stretched ($s = 0.3$).</p>
+      <div class="eqn">$$m_i\,\ddot{\mathbf r}_i=\dots+q_i\,\mathbf v_i\times B\hat{\mathbf z}+g\sum_{j\ne i}q_iq_j\,\frac{\mathbf r_i-\mathbf r_j}{|\mathbf r_i-\mathbf r_j|^3}$$</div>
+      <p class="task">With $|q| = m = 1$ the cyclotron frequency is $\omega_c = qB/m = B$, and the field points out of the page. In every figure and animation, orange <b>+</b> is a positive charge and blue <b>&minus;</b> is a negative one.</p>
     </section>
 
     <section class="phase">
@@ -71,19 +135,11 @@
         <img src="media/mode_spectra.png" alt="Normal-mode spectra of the four systems; bar height is the degeneracy" loading="lazy">
         <figcaption>Spectrum of each system. Bar height is the degeneracy.</figcaption>
       </figure>
-      <p class="task">The three distinct 9-mass modes are just the 1D chain modes of a single row: everyone in phase, the outer pair opposite, and alternating.</p>
-      <figure class="fig">
-        <img src="media/mode_shapes_9.png" alt="The three distinct mode shapes of the 9-mass grid, drawn as arrows on the bottom row" loading="lazy">
-        <figcaption>9 masses: the 3 distinct mode shapes. Any row (or any column, in $y$) gives the same frequencies.</figcaption>
-      </figure>
+      <p class="task">The three distinct 9-mass modes are just the 1D chain modes of a single row: everyone in phase, the outer pair opposite, and alternating (shapes in step 4 of the Method).</p>
       <p class="check"><b>Check.</b> Before trusting any of this, I confirmed that every mass feels zero net force at rest and has exactly four springs, and that $K$ is symmetric and positive definite. That means the system is stable and conservative.</p>
 
       <h3>The simulation finds the same modes</h3>
-      <p class="task">The Fourier peaks of the full nonlinear motion sit right on the predicted lines. For 9 masses they land at 0.764, 1.413 and 1.842, against 0.765, 1.414 and 1.848 predicted (resolution 0.01). The tiny side peaks are nonlinear combination tones, about $10^{-4}$ of the main ones.</p>
-      <figure class="fig narrow">
-        <img src="media/kick_spectra.png" alt="Fourier spectra of a corner kick for each system, with predicted normal modes as dashed lines" loading="lazy">
-        <figcaption>Power spectrum after a corner kick (log scale). Dashed lines are the predicted normal modes.</figcaption>
-      </figure>
+      <p class="task">The Fourier peaks of the full nonlinear motion sit right on the predicted lines. For 9 masses they land at 0.764, 1.413 and 1.842, against 0.765, 1.414 and 1.848 predicted (resolution 0.01; spectra in step 6 of the Method). The tiny side peaks are nonlinear combination tones, about $10^{-4}$ of the main ones.</p>
       <p class="check"><b>Check.</b> With no driving, the energy of the nonlinear 9-mass motion stays constant to $6\times10^{-10}$ (relative). With a driving force, the work&ndash;energy theorem holds to $|\Delta E - W| = 3\times10^{-11}$. So the integrator isn't leaking energy.</p>
 
       <h3>Rows really are independent</h3>
@@ -196,6 +252,91 @@
   <footer class="site-footer">
     <p>PHYS 7321 Computational Physics, Fall 2026 &middot; Northeastern University</p>
   </footer>
+
+  <script>
+(() => {
+
+const NS = "http://www.w3.org/2000/svg";
+const el = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
+const txt = (s, x, y, parent, extra = {}) => { const t = el("text", { x, y, ...extra }, parent); t.textContent = s; return t; };
+
+/* zig-zag spring from x1 to x2 at height y */
+function spring(x1, x2, y, coils = 7, amp = 7) {
+  const lead = 0.1 * (x2 - x1), a = x1 + lead, b = x2 - lead, n = coils * 2;
+  let d = `M${x1.toFixed(1)},${y}L${a.toFixed(1)},${y}`;
+  for (let i = 1; i < n; i++) d += `L${(a + (b - a) * i / n).toFixed(1)},${y + (i % 2 ? -amp : amp)}`;
+  return d + `L${b.toFixed(1)},${y}L${x2.toFixed(1)},${y}`;
+}
+
+/* a wall - spring - mass - spring - mass - spring - wall chain, moved by a function of time */
+function chain(svg, y, disp, { half = 13, colors = ["mass", "mass2"] } = {}) {
+  const W = 360, w0 = 14, w1 = W - 14, N = 2, gap = (w1 - w0) / (N + 1);
+  el("line", { x1: w0, y1: y - 22, x2: w0, y2: y + 22, class: "wall" }, svg);
+  el("line", { x1: w1, y1: y - 22, x2: w1, y2: y + 22, class: "wall" }, svg);
+  const sp = [0, 1, 2].map(() => el("path", { class: "spr" }, svg));
+  const ms = [0, 1].map(j => el("rect", { width: 2 * half, height: 2 * half, rx: 4, y: y - half, class: colors[j] }, svg));
+  return (t) => {
+    const x = disp(t).map((d, j) => w0 + gap * (j + 1) + d);
+    const edges = [w0, x[0] - half, x[0] + half, x[1] - half, x[1] + half, w1];
+    sp[0].setAttribute("d", spring(edges[0], edges[1], y, 6));
+    sp[1].setAttribute("d", spring(edges[2], edges[3], y, 6));
+    sp[2].setAttribute("d", spring(edges[4], edges[5], y, 6));
+    ms.forEach((m, j) => m.setAttribute("x", (x[j] - half).toFixed(1)));
+  };
+}
+
+const R3 = Math.sqrt(3), draws = [];
+
+/* panel 1: pull the left mass only = sum of the two modes */
+{ const s = document.getElementById("svg1"), A = 24;
+  draws.push(chain(s, 48, t => { const c1 = Math.cos(t), c2 = Math.cos(R3 * t);
+    return [A * (c1 + c2) / 2, A * (c1 - c2) / 2]; }));
+}
+
+/* panel 2: resonance curve */
+{ const s = document.getElementById("svg2");
+  const L = 36, Rr = 344, T = 10, B = 74, xmax = 2, ymax = 7, b = 0.15;
+  const X = v => L + (Rr - L) * v / xmax, Y = a => B - (B - T) * Math.min(a, ymax) / ymax;
+  el("path", { d: `M${L},${T}V${B}H${Rr}`, class: "ax" }, s);
+  let d = "";
+  for (let i = 0; i <= 400; i++) { const w = xmax * i / 400, a = 1 / Math.hypot(1 - w * w, b * w);
+    d += (i ? "L" : "M") + X(w).toFixed(1) + "," + Y(a).toFixed(1); }
+  el("path", { d, class: "curve" }, s);
+  el("line", { x1: X(1), y1: T + 4, x2: X(1), y2: B, class: "dash" }, s);
+  txt("ω₀", X(1), B + 13, s, { "text-anchor": "middle", class: "tt" });
+  txt("drive frequency →", Rr, B + 13, s, { "text-anchor": "end" });
+  txt("amplitude", L + 5, T + 6, s);
+  txt("resonance", X(1) + 10, T + 12, s, { class: "tt" }); }
+
+/* panel 3: the two modes */
+{ const s = document.getElementById("svg3"), A = 18;
+  draws.push(chain(s, 36, t => [A * Math.cos(t), A * Math.cos(t)]));
+  txt("both together: ω = 1", 180, 76, s, { "text-anchor": "middle", class: "tt" });
+  draws.push(chain(s, 112, t => [A * Math.cos(R3 * t), -A * Math.cos(R3 * t)]));
+  txt("opposite: ω = √3 ≈ 1.73", 180, 152 - 4, s, { "text-anchor": "middle", class: "tt" }); }
+
+/* panel 4: degeneracy bars */
+{ const s = document.getElementById("svg4");
+  const L = 36, Rr = 344, B = 106, xmax = 2.2, X = v => L + (Rr - L) * v / xmax;
+  el("path", { d: `M${L},12V${B}H${Rr}`, class: "ax" }, s);
+  [[0.765, "0.765"], [1.414, "1.414"], [1.848, "1.848"]].forEach(([f, lab]) => {
+    el("rect", { x: X(f) - 9, y: 30, width: 18, height: B - 30, rx: 2, class: "bar" }, s);
+    txt("×6", X(f), 24, s, { "text-anchor": "middle", class: "tt" });
+    txt(lab, X(f), B + 14, s, { "text-anchor": "middle" }); });
+  txt("frequency →", L + 8, B - 6, s);
+  txt("modes sharing it", L + 5, 12, s);
+  txt("3 frequencies × 6 modes = 18 modes", 190, B + 32, s, { "text-anchor": "middle", class: "tt" }); }
+
+/* animate (a frozen frame if the visitor prefers reduced motion) */
+const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const SPEED = 2.2; // radians per second for the ω = 1 mode
+let t0 = performance.now();
+function frame(now) { const t = still ? 1.2 : (now - t0) / 1000 * SPEED; draws.forEach(f => f(t)); if (!still) requestAnimationFrame(frame); }
+requestAnimationFrame(frame);
+
+})();
+  </script>
 
   <dialog class="zoom-box" aria-label="Enlarged graphic"></dialog>
   <script>

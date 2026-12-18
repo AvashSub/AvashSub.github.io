@@ -312,3 +312,30 @@ a.card-link .go { color: var(--accent); font-weight: 600; }
 #latents label { flex: 1 1 120px; display: flex; align-items: center; gap: 6px; }
 #latents input { flex: 1; min-width: 0; accent-color: #ff7f0e; }
 @media (min-width: 760px) { .demo-plots { grid-template-columns: 1fr 1fr; } }
+
+
+/* ---------- Coupled oscillators: background infographic + method steps ---------- */
+.post .phase > .info { max-width: 900px; }
+.info { display: grid; gap: 14px; grid-template-columns: 1fr; margin: 16px auto; }
+@media (min-width: 680px) { .info { grid-template-columns: 1fr 1fr; } }
+.info .panel { border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; background: #fff; display: flex; flex-direction: column; }
+.info .ph { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+.info .ph h3 { margin: 0; font-size: 1.05rem; }
+.info .num { flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-weight: 700; font-size: .8rem; display: grid; place-items: center; }
+.info .art { background: #fafafb; border: 1px solid var(--border); border-radius: 8px; margin: 4px 0 10px; }
+.info .art svg { display: block; width: 100%; height: auto; }
+.info .panel p { margin: 0; font-size: .92rem; color: var(--muted); line-height: 1.5; max-width: none; }
+.info .panel p b { color: var(--text); }
+.info svg text { font-family: inherit; fill: #5d6670; font-size: 11px; }
+.info svg .tt { fill: #1c2024; font-weight: 600; }
+.info .spr { fill: none; stroke: #5d6670; stroke-width: 1.6; stroke-linejoin: round; }
+.info .mass { fill: #b3282d; }
+.info .mass2 { fill: #1c2024; }
+.info .wall { stroke: #9aa1a9; stroke-width: 5; stroke-linecap: round; }
+.info .ax { stroke: #9aa1a9; stroke-width: 1.2; fill: none; }
+.info .curve { stroke: #b3282d; stroke-width: 2.2; fill: none; }
+.info .dash { stroke: #5d6670; stroke-width: 1; stroke-dasharray: 3 3; }
+.info .bar { fill: #b3282d; }
+.eqn { margin: 4px auto 14px; overflow-x: auto; }
+.eqn mjx-container { margin: .4em 0 !important; }
+.post .phase .info .ph h3 { margin: 0; }
