@@ -90,7 +90,7 @@
       <div class="eqn">$$m_i\,\ddot{\mathbf r}_i=\sum_{s\ni i}-k\,(L_s-L_{0,s})\,\hat{\mathbf u}_s+\mathbf F_i(t)$$</div>
 
       <h3>3. Numerical integration</h3>
-      <p class="task">There is no closed-form solution, so I step the equations forward in time. I rewrite them as first-order equations and hand them to <code>scipy.integrate.solve_ivp</code> (DOP853, rtol $10^{-10}$).</p>
+      <p class="task">There is no closed-form solution, so the equations are stepped forward in time. They are rewritten as first-order equations and handed to <code>scipy.integrate.solve_ivp</code> (DOP853, rtol $10^{-10}$).</p>
       <div class="eqn">$$\dot{\mathbf r}=\mathbf v,\qquad \dot{\mathbf v}=\mathbf a(\mathbf r,t)$$</div>
 
       <h3>4. Normal modes</h3>
@@ -138,7 +138,7 @@
         <figcaption>Spectrum of each system. Bar height is the degeneracy.</figcaption>
       </figure>
       <p class="task">The three distinct 9-mass modes are just the 1D chain modes of a single row: everyone in phase, the outer pair opposite, and alternating (shapes in step 4 of the Method).</p>
-      <p class="check"><b>Check.</b> Before trusting any of this, I confirmed that every mass feels zero net force at rest and has exactly four springs, and that $K$ is symmetric and positive definite. That means the system is stable and conservative.</p>
+      <p class="check"><b>Check.</b> Before trusting any of this, it was confirmed that every mass feels zero net force at rest and has exactly four springs, and that $K$ is symmetric and positive definite. That means the system is stable and conservative.</p>
 
       <h3>The simulation finds the same modes</h3>
       <p class="task">The Fourier peaks of the full nonlinear motion sit right on the predicted lines (spectra in step 6 of the Method). The resolution is 0.01.</p>
@@ -287,7 +287,7 @@
       <p class="eyebrow">Takeaway</p>
       <h2>What the modes were hiding</h2>
       <p class="takeaway">Yes, the grids have distinct modes, but the unstretched square lattice hides most of them behind degeneracy: its rows and columns don't talk to each other. Each ingredient removes a bit more of it. Tension comes first, then a magnetic field (the classical Zeeman effect), then electric repulsion, until all 18 modes of the 9-mass grid have their own frequency.</p>
-      <p class="takeaway">The bigger lesson is in how the project was built. I started with an abstract spring system, masses and springs with no particular physical meaning, and then tailored it to model real phenomena. Give the masses charge and add a field, and you get the Zeeman effect. Alternate the charges and shine light on them, and you get a toy salt crystal. The same simulation machinery carried over unchanged; only the forces changed.</p>
+      <p class="takeaway">The bigger lesson is in how the project was built. It started as an abstract spring system, masses and springs with no particular physical meaning, and was then tailored to model real phenomena. Give the masses charge and add a field, and you get the Zeeman effect. Alternate the charges and shine light on them, and you get a toy salt crystal. The same simulation machinery carried over unchanged; only the forces changed.</p>
       <p class="card-links"><a class="btn" href="https://github.com/AvashSub/COMP2026/blob/main/agentic/04_Mechanics_and_Electrostatics/coupled_oscillator.ipynb">Notebook on GitHub</a></p>
     </section>
   </main>

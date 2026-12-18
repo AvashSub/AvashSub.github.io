@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Doping Profiles from C-V Curves with a Generative Model | Avash</title>
   <meta name="description" content="A generative model recovers hidden doping profiles from noisy capacitance-voltage curves, with tested error bars and a live demo that shows where it works and where it fails.">
-  <link rel="stylesheet" href="../style.css?v=13">
+  <link rel="stylesheet" href="../style.css?v=17">
   <script>
     window.MathJax = { tex: { inlineMath: [['$', '$'], ['\\(', '\\)']] } };
   </script>
@@ -33,8 +33,30 @@
 
     <section class="phase">
       <p class="eyebrow">Problem</p>
-      <h2>Can we run a C-V measurement backwards?</h2>
-      <p class="task">A p-n junction's capacitance depends on how its dopants are spread out with depth. Given a noisy capacitance-voltage (C-V) curve, can we recover the doping profile $N(x)$, and know when not to trust the answer?</p>
+      <h2>Can a C-V measurement be run backwards?</h2>
+      <p class="task">A p-n junction's capacitance depends on how its dopants are spread out with depth. Given a noisy capacitance-voltage (C-V) curve, can the doping profile $N(x)$ be recovered, and can it be known when not to trust the answer?</p>
+    </section>
+
+    <section class="phase">
+      <p class="eyebrow">Background</p>
+      <h2>A p-n junction in three steps</h2>
+      <div class="info three">
+        <div class="panel">
+          <div class="ph"><span class="num">1</span><h3>A p-n junction</h3></div>
+          <div class="art"><svg id="b1" viewBox="0 0 360 170" role="img" aria-label="A heavily doped p side next to an n side. Around the junction is a depletion region of width W with no mobile charges."></svg></div>
+          <p>It joins p-type silicon (spare <b>holes</b>) to n-type (spare <b>electrons</b>). Where they meet, a <b>depletion region</b> of width $W$ is emptied of mobile charge.</p>
+        </div>
+        <div class="panel">
+          <div class="ph"><span class="num">2</span><h3>The doping profile</h3></div>
+          <div class="art"><svg id="b2" viewBox="0 0 360 170" role="img" aria-label="Dopant atoms spread through the n side, denser with depth, and the curve N of x that counts them."></svg></div>
+          <p>The n side is seeded with dopant atoms. How many sit in each cm&sup3; at depth $x$ is the <b>doping profile $N(x)$</b>. It is hidden inside the crystal.</p>
+        </div>
+        <div class="panel">
+          <div class="ph"><span class="num">3</span><h3>What a C-V curve reads</h3></div>
+          <div class="art"><svg id="b3" viewBox="0 0 360 170" role="img" aria-label="Raising the reverse voltage pushes the depletion edge deeper and lowers the capacitance, tracing the C-V curve."></svg></div>
+          <p>Reverse voltage $V_R$ pushes the depletion edge deeper, and the capacitance $C=\varepsilon A/W$ falls. So each point of the <b>C-V curve</b> measures the profile at a different depth.</p>
+        </div>
+      </div>
     </section>
 
     <section class="phase" id="demo">
@@ -67,54 +89,129 @@
     <section class="phase">
       <p class="eyebrow">Method</p>
       <h2>Simulate forwards, then search backwards</h2>
-      <ul class="rewards">
-        <li><b>Physics.</b> One-sided $p^+n$ silicon junction, depletion approximation, $V_{bi} = 0.8$ V. More reverse voltage pushes the depletion edge $W$ deeper: $V_{bi}+V_R = \tfrac{q}{\varepsilon_s}\int_0^W x\,N(x)\,dx$ and $C = \varepsilon_s A/W$.</li>
-        <li><b>VAE.</b> Trained on 10,000 synthetic profiles from four families. It squeezes each 128-point profile into 4 numbers $z$ and rebuilds it.</li>
-        <li><b>Search.</b> Move $z$ until the decoded profile's simulated curve matches the data.</li>
-        <li><b>Error bars.</b> Instead of one best $z$, sample every $z$ in proportion to how well it explains the curve (tempered Monte Carlo).</li>
-        <li><b>Baselines.</b> The textbook formula $N(W) = 2\big/\big(q\,\varepsilon_s A^2\, d(1/C^2)/dV_R\big)$, plain and with a smoothed derivative.</li>
-      </ul>
-      <figure class="fig">
-        <img src="media/forward_model.png" alt="Three doping profiles and the C-V curves they produce, with the depths the C-V curve can see shaded" loading="lazy">
-        <figcaption>Doping profiles (top) and their C-V curves (bottom). Each voltage probes a different depth; the curve sees only the grey band.</figcaption>
+
+      <h3>1. Setup</h3>
+      <p class="task">One-sided $p^+n$ silicon junction: the p side is so heavily doped that the depletion region grows almost entirely into the n side. Depth $x$ is measured from the junction into the n side. The depletion approximation is used (no mobile charge inside the region, neutral outside it), with built-in voltage $V_{bi} = 0.8$ V.</p>
+
+      <h3>2. Doping profile</h3>
+      <p class="task">The unknown is $N(x)$, the doping density on a 128-point depth grid from 0 to 3 &micro;m. The training profiles come in four families:</p>
+      <div class="fam"><div><svg viewBox="0 0 94 58" role="img" aria-label="uniform doping profile sketch"><path d="M8,6V50H88" fill="none" stroke="#9aa1a9" stroke-width="1.2"/><path d="M10,28 H84" fill="none" stroke="#b3282d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><b>uniform</b></div><div><svg viewBox="0 0 94 58" role="img" aria-label="ramp doping profile sketch"><path d="M8,6V50H88" fill="none" stroke="#9aa1a9" stroke-width="1.2"/><path d="M10,44 C30,38 55,22 84,10" fill="none" stroke="#b3282d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><b>ramp</b></div><div><svg viewBox="0 0 94 58" role="img" aria-label="implant doping profile sketch"><path d="M8,6V50H88" fill="none" stroke="#9aa1a9" stroke-width="1.2"/><path d="M10,46 C28,46 34,12 50,12 C66,12 70,46 84,46" fill="none" stroke="#b3282d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><b>implant</b></div><div><svg viewBox="0 0 94 58" role="img" aria-label="step doping profile sketch"><path d="M8,6V50H88" fill="none" stroke="#9aa1a9" stroke-width="1.2"/><path d="M10,42 H46 V16 H84" fill="none" stroke="#b3282d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><b>step</b></div></div>
+
+      <h3>3. Depletion width</h3>
+      <p class="task">Reverse voltage $V_R$ pushes the depletion edge to the depth $W$ where the charge on the dopants balances the voltage:</p>
+      <div class="eqn">$$V_{bi}+V_R=\frac{q}{\varepsilon_s}\int_0^W x\,N(x)\,dx$$</div>
+      <p class="task">For uniform doping this gives $W=\sqrt{2\varepsilon_s(V_{bi}+V_R)/(qN)}$. In the plot, each dashed line is the depletion edge at one voltage: green at 0 V, red at 2.4 V, purple at 5 V.</p>
+      <figure class="fig single">
+        <img src="media/method_profile1.png" alt="A doping profile N(x) against depth, with dashed lines at the depletion edge for 0, 2.4 and 5 volts and the region between them shaded grey" loading="lazy">
+        <figcaption>A test doping profile (log scale). Dashed lines: the depletion edge at three voltages.</figcaption>
       </figure>
+
+      <h3>4. Capacitance</h3>
+      <p class="task">A depletion region of width $W$ acts like a parallel-plate capacitor of area $A$:</p>
+      <div class="eqn">$$C=\frac{\varepsilon_s A}{W}$$</div>
+      <p class="task">Each voltage gives one width, so one capacitance. Sweeping $V_R$ from 0 to 5 V traces the C-V curve. The coloured dots are the same three voltages as the dashed lines above.</p>
+      <figure class="fig single">
+        <img src="media/method_cv1.png" alt="The C-V curve of the profile above, with dots at 0, 2.4 and 5 volts" loading="lazy">
+        <figcaption>The C-V curve of that profile. Capacitance falls as the edge moves deeper.</figcaption>
+      </figure>
+
+      <h3>5. The gray band</h3>
+      <p class="task">The curve can only measure depths the depletion edge actually reaches. Between $W(0\ \mathrm{V})$ and $W(5\ \mathrm{V})$ the edge sweeps through the crystal, and that stretch is the <b>gray band</b>: the only part of $N(x)$ the data can constrain. Shallower or deeper than the band, the profile is invisible to the measurement. The same band appears in the demo and in every result plot.</p>
+      <p class="task">Where the band sits depends on the doping. Heavier doping packs more charge into each micron, so the edge barely moves and the band is shallow and narrow (left). Light doping gives a deep, wide band (right).</p>
+      <figure class="fig pair">
+        <div class="pair-imgs"><img src="media/method_profile2.png" alt="A heavily doped profile with a narrow, shallow grey band" loading="lazy"><img src="media/method_profile3.png" alt="A lightly doped uniform profile with a wide, deep grey band" loading="lazy"></div>
+        <figcaption>Two more test profiles. Left: heavier doping, band from 0.28 to 0.75 &micro;m. Right: lighter doping, band from 0.65 to 1.75 &micro;m.</figcaption>
+      </figure>
+
+      <h3>6. Generative model</h3>
+      <p class="task">A variational autoencoder (VAE) squeezes each 128-point profile into four numbers $\mathbf z$ and rebuilds it with its decoder $D$. It was trained on 10,000 synthetic profiles, so decoding any $\mathbf z$ gives a plausible profile. The sliders in the demo are these four numbers.</p>
+      <div class="eqn">$$\mathbf z=(z_1,z_2,z_3,z_4),\qquad N(x)\approx D(\mathbf z)$$</div>
+
+      <h3>7. Search</h3>
+      <p class="task">To run a measurement backwards, $\mathbf z$ is moved until the decoded profile produces the measured curve. Each guess is turned into a simulated curve with the forward model above, and scored by how far it lands from the measured curve. The noise is relative (about $\sigma=1\%$ of each reading), so the misfit is taken on $\ln C$. 64 random guesses are started and allowed to close in on the curve:</p>
+      <div class="eqn">$$\chi^2(\mathbf z)=\frac1n\sum_{i=1}^{n}\frac{\big(\ln C_i-\ln C^{\rm sim}_i(\mathbf z)\big)^2}{\sigma^2}$$</div>
+
+      <h3>8. Error bars</h3>
+      <p class="task">One best $\mathbf z$ would give one overconfident answer. Instead, every $\mathbf z$ is sampled in proportion to how well it explains the curve (tempered Monte Carlo: the fit is switched on gradually so the samples don't get stuck), and the spread of the decoded profiles is the error bar. The prior $p(\mathbf z)$ is the distribution of the training profiles.</p>
+      <div class="eqn">$$p(\mathbf z\,|\,C)\ \propto\ p(\mathbf z)\,\exp\!\Big(-\tfrac12\sum_i\frac{\big(\ln C_i-\ln C^{\rm sim}_i(\mathbf z)\big)^2}{\sigma^2}\Big)$$</div>
+
+      <h3>9. Baselines</h3>
+      <p class="task">For comparison, the textbook formula reads the profile straight off the slope of $1/C^2$. It is used both plain and with a smoothed derivative:</p>
+      <div class="eqn">$$N(W)=\frac{2}{q\,\varepsilon_s A^2\,d(1/C^2)/dV_R}$$</div>
     </section>
 
     <section class="phase">
       <p class="eyebrow">Results</p>
       <h2>Four numbers are enough to describe a profile</h2>
-      <p class="task">Unseen profiles from the same families are rebuilt to about 6% in doping.</p>
+
+      <h3>Reconstruction</h3>
+      <p class="task">Unseen profiles from the same families are rebuilt to about 6% in doping. The rebuilds (orange) sit closer to the true profiles (black) with every stage of training.</p>
       <figure class="fig">
-        <img src="media/vae_training.png" alt="The VAE at five stages of training: reconstructions of held-out profiles on top, profiles decoded from the same random latent vectors below" loading="lazy">
-        <figcaption>The VAE after 0, 1, 5, 20 and 100 epochs. Top: held-out profiles (black) and rebuilds (orange). Bottom: the same 6 random $z$, decoded.</figcaption>
+        <img src="media/vae_recon.png" alt="The VAE at five stages of training: held-out profiles in black and their reconstructions in orange" loading="lazy">
+        <figcaption>Held-out profiles and their rebuilds after 0, 1, 5, 20 and 100 epochs.</figcaption>
       </figure>
 
-      <h3>The search finds the profile, but only where the data look</h3>
-      <p class="task">Over 500 steps, 64 random guesses close in on the curve (median error 37% &rarr; 0.5%). Their profiles agree inside the grey band and fan out beyond it.</p>
+      <h3>Random draws</h3>
+      <p class="task">A generative model should also give sensible profiles from numbers it was never shown. Decoding the same 6 random $z$ at each stage goes from noise to smooth, plausible profiles.</p>
       <figure class="fig">
-        <img src="media/inverse_search.png" alt="The search at steps 0, 10, 50 and 500: candidate C-V curves collapsing onto the target, and decoded profiles collapsing onto the truth only inside the probed depth range" loading="lazy">
-        <figcaption>The search at four stages: C-V curves (top) and the profiles behind them (bottom, truth in black).</figcaption>
+        <img src="media/vae_random.png" alt="Profiles decoded from the same six random latent vectors at five stages of training" loading="lazy">
+        <figcaption>The same 6 random $z$, decoded at each stage of training.</figcaption>
       </figure>
 
-      <h3>Noise ruins the textbook formula, not the search</h3>
-      <p class="task">At 1% noise the median error is <b>218%</b> for the plain formula and <b>1.7%</b> for the VAE. Smoothing the derivative gets the same median (1.8%), but its worst cases are worse: 5.8% against 3.5% at the 90th percentile.</p>
+      <h3>Search: C-V curves</h3>
+      <p class="task">Over 500 steps, 64 random guesses close in on the measured curve (median error 37% &rarr; 0.5%).</p>
       <figure class="fig">
-        <img src="media/noise_comparison.png" alt="Profile error against noise for the three methods, and one example profile at 1% noise" loading="lazy">
-        <figcaption>Left: error against noise. Right: one test profile at 1% noise.</figcaption>
+        <img src="media/search_curves.png" alt="Candidate C-V curves at steps 0, 10, 50 and 500 collapsing onto the target curve" loading="lazy">
+        <figcaption>Candidate C-V curves (orange) at four stages of the search. The target curve is grey.</figcaption>
       </figure>
 
-      <h3>Error bars that mean what they say</h3>
-      <p class="task">A 90% band should hold the truth 90% of the time. My first version was overconfident: below the visible depths it managed <b>65%</b>. Matching the prior to the training data and counting the decoder's own error as noise raised that to <b>86%</b>, with 94% inside the visible depths.</p>
+      <h3>Search: profiles</h3>
+      <p class="task">The profiles behind those curves agree inside the grey band and fan out beyond it, because the data say nothing about those depths.</p>
       <figure class="fig">
-        <img src="media/posterior.png" alt="Inferred 90% bands for three test profiles, and how often the truth falls inside the band before and after the corrections" loading="lazy">
-        <figcaption>Left: 90% bands for three test profiles. They are tight where the data look and open up below. Right: how often the truth is inside, over 200 profiles.</figcaption>
+        <img src="media/search_profiles.png" alt="Decoded profiles at steps 0, 10, 50 and 500 collapsing onto the truth only inside the probed depth range" loading="lazy">
+        <figcaption>The decoded profiles at the same four stages. The true profile is black.</figcaption>
       </figure>
 
-      <h3>Where it breaks</h3>
-      <p class="task">I fed it four shapes it never trained on. It gets nearly all of them wrong (more than 10% off). For dips, spikes and ripples the curve never fit, so all 600 cases raised the alarm. The <b>double implant</b> is the dangerous one: in <b>21%</b> of cases the curve fits and the profile is still wrong.</p>
+      <h3>Noise</h3>
+      <p class="task">Noise ruins the textbook formula, not the search. At 1% noise the median error is <b>218%</b> for the plain formula and <b>1.7%</b> for the VAE.</p>
+      <figure class="fig single">
+        <img src="media/noise_error.png" alt="Profile error against relative noise on C for the plain formula, the smoothed formula and the VAE search" loading="lazy">
+        <figcaption>Median profile error against noise on C. Shaded: the 10&ndash;90% range.</figcaption>
+      </figure>
+
+      <h3>One example at 1% noise</h3>
+      <p class="task">Smoothing the derivative gets the same median error (1.8%), but its worst cases are worse: 5.8% against 3.5% at the 90th percentile. In one test profile, the plain formula swings wildly while the smoothed formula and the VAE stay near the truth.</p>
+      <figure class="fig single">
+        <img src="media/noise_example.png" alt="One test profile at 1% noise with the plain formula, the smoothed formula and the VAE search" loading="lazy">
+        <figcaption>One test profile at 1% noise, over the visible depths.</figcaption>
+      </figure>
+
+      <h3>Error bars</h3>
+      <p class="task">A 90% band should hold the truth 90% of the time. The bands are tight where the data look and open up below.</p>
       <figure class="fig">
-        <img src="media/stress_test.png" alt="Four unfamiliar profile shapes with the inferred bands, and a scatter plot of profile error against C-V misfit with the silent failures highlighted" loading="lazy">
-        <figcaption>Top: a typical case of each shape (for the double implant, a typical silent failure). There the first peak stops the depletion edge before it reaches the second, so the curve can't show it. Bottom: 200 cases per shape. Red zone: wrong with no warning.</figcaption>
+        <img src="media/post_bands.png" alt="Inferred 90% bands for three test profiles" loading="lazy">
+        <figcaption>Inferred 90% bands for three test profiles, with the visible depths shaded.</figcaption>
+      </figure>
+
+      <h3>Calibration</h3>
+      <p class="task">The first version was overconfident: below the visible depths it managed <b>65%</b>. Matching the prior to the training data and counting the decoder's own error as noise raised that to <b>86%</b>, with 94% inside the visible depths.</p>
+      <figure class="fig single">
+        <img src="media/post_coverage.png" alt="How often the truth falls inside the 90% band, before and after the corrections, at shallower, probed and deeper depths" loading="lazy">
+        <figcaption>How often the truth is inside the band, over 200 profiles.</figcaption>
+      </figure>
+
+      <h3>Unfamiliar shapes</h3>
+      <p class="task">Four shapes that were never in the training data were fed to the model. It gets nearly all of them wrong (more than 10% off). For dips, spikes and ripples the curve never fit, so all 600 cases raised the alarm.</p>
+      <figure class="fig">
+        <img src="media/stress_shapes.png" alt="Four unfamiliar profile shapes with the inferred bands" loading="lazy">
+        <figcaption>A typical case of each shape (for the double implant, a typical silent failure).</figcaption>
+      </figure>
+
+      <h3>Silent failures</h3>
+      <p class="task">The <b>double implant</b> is the dangerous one: in <b>21%</b> of cases the curve fits and the profile is still wrong. The first peak stops the depletion edge before it reaches the second, so the curve can't show it.</p>
+      <figure class="fig">
+        <img src="media/stress_scatter.png" alt="Profile error against C-V misfit for 200 cases of each shape, with the silent failures highlighted" loading="lazy">
+        <figcaption>200 cases per shape. Red zone: wrong with no warning.</figcaption>
       </figure>
 
       <details class="more">
@@ -142,6 +239,68 @@
     <p>PHYS 7321 Computational Physics, Fall 2026 &middot; Northeastern University</p>
   </footer>
 
+  <script>
+(() => {
+  const NS = "http://www.w3.org/2000/svg";
+  const el = (tag, a, p) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; };
+  const txt = (s, x, y, p, a = {}) => { const t = el("text", { x, y, ...a }, p); t.textContent = s; return t; };
+  const RED = "#b3282d", DARK = "#1c2024", BLUE = "#2b78d6", ORG = "#f08a24", PBG = "#fde7d3", NBG = "#dbe8fb", GREY = "#e3e5e8";
+  const rng = (s) => () => (s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296;
+  const prof = (u) => 0.3 + 0.7 * Math.sqrt(u);                      // a ramp-like N(x), relative units
+  const dopants = (n, seed) => { const r = rng(seed), out = []; while (out.length < n) { const u = r(), v = r(), w = r(); if (v < prof(u)) out.push([u, w]); } return out; };
+  const draws = [];
+
+  /* 1: p-n junction with a one-sided depletion region */
+  { const s = document.getElementById("b1");
+    el("rect", { x: 20, y: 28, width: 60, height: 68, fill: PBG }, s); el("rect", { x: 80, y: 28, width: 260, height: 68, fill: NBG }, s);
+    el("rect", { x: 74, y: 28, width: 84, height: 68, fill: GREY, opacity: .95 }, s);
+    el("line", { x1: 80, y1: 24, x2: 80, y2: 100, stroke: "#9aa1a9", "stroke-dasharray": "3 3" }, s);
+    txt("p⁺ side", 20, 20, s, { }); txt("n side", 176, 20, s, { });
+    
+    [92, 110, 128, 146].forEach(x => [36, 88].forEach(y => el("rect", { x: x - 3.5, y: y - 3.5, width: 7, height: 7, fill: DARK }, s)));
+    const mob = [], r = rng(7);
+    for (let i = 0; i < 7; i++) mob.push([el("circle", { r: 5, fill: ORG }, s), 26 + r() * 44, 36 + r() * 52]);
+    for (let i = 0; i < 16; i++) mob.push([el("circle", { r: 4, fill: BLUE }, s), 168 + r() * 164, 34 + r() * 56]);
+    mob.forEach((m, i) => m.push(i * 1.7));
+    el("path", { d: "M80,106V112H158V106", fill: "none", stroke: DARK, "stroke-width": 1.4 }, s); txt("depletion region, width W", 80, 132, s, { class: "tt" });
+    el("line", { x1: 80, y1: 140, x2: 338, y2: 140, stroke: "#9aa1a9", "stroke-width": 1.2 }, s);
+    txt("x = 0", 80, 164, s, { "text-anchor": "middle" }); txt("depth x →", 338, 164, s, { "text-anchor": "end" });
+    draws.push(t => mob.forEach(([c, x, y, ph]) => { c.setAttribute("cx", x + 3 * Math.sin(t * 1.3 + ph)); c.setAttribute("cy", y + 3 * Math.cos(t * 1.1 + ph * 1.7)); })); }
+
+  /* 2: dopants and the profile N(x) */
+  { const s = document.getElementById("b2"), L = 30, R = 340, B = 142, T = 90, X = u => L + (R - L) * u, Y = u => B - (B - T) * prof(u);
+    el("rect", { x: L, y: 26, width: R - L, height: 40, fill: NBG }, s); txt("dopant atoms in the n side", L, 18, s, { });
+    dopants(70, 3).forEach(([u, w]) => el("circle", { cx: X(u), cy: 30 + w * 32, r: 2.7, fill: DARK }, s));
+    el("path", { d: `M${L},${T - 6}V${B}H${R}`, fill: "none", stroke: "#9aa1a9", "stroke-width": 1.2 }, s);
+    let d = ""; for (let i = 0; i <= 100; i++) d += (i ? "L" : "M") + X(i / 100).toFixed(1) + "," + Y(i / 100).toFixed(1);
+    el("path", { d, fill: "none", stroke: RED, "stroke-width": 2.4 }, s);
+    txt("N(x)", 44, 104, s, { class: "tt", style: "fill:" + RED });
+    txt("x = 0", L, 164, s, { "text-anchor": "middle" }); txt("depth x →", R, 164, s, { "text-anchor": "end" });
+    const slab = el("rect", { y: 26, width: 14, height: 40, fill: "rgba(179,40,45,.18)", stroke: RED }, s), guide = el("line", { y1: 66, stroke: RED, "stroke-dasharray": "3 3" }, s), dot = el("circle", { r: 5, fill: RED }, s);
+    draws.push(t => { const u = 0.5 + 0.44 * Math.sin(t * 0.5); slab.setAttribute("x", X(u) - 7); guide.setAttribute("x1", X(u)); guide.setAttribute("x2", X(u)); guide.setAttribute("y2", Y(u)); dot.setAttribute("cx", X(u)); dot.setAttribute("cy", Y(u)); }); }
+
+  /* 3: voltage pushes the edge deeper, C falls */
+  { const s = document.getElementById("b3"), L = 30, R = 340, SX = u => L + (R - L) * u;
+    const W = v => 0.43 + 0.52 * (Math.sqrt(v + 0.8) - Math.sqrt(0.8)) / (Math.sqrt(5.8) - Math.sqrt(0.8)), Cn = v => 0.43 / W(v);
+    el("rect", { x: L, y: 22, width: R - L, height: 34, fill: NBG }, s);
+    const dep = el("rect", { x: L, y: 22, width: 0, height: 34, fill: GREY }, s);
+    dopants(55, 11).forEach(([u, w]) => el("circle", { cx: SX(u), cy: 26 + w * 26, r: 2.5, fill: DARK }, s));
+    const edge = el("line", { y1: 18, y2: 60, stroke: RED, "stroke-width": 2.6 }, s), wl = txt("W", 0, 14, s, { class: "tt", "text-anchor": "middle" });
+    const PL = 46, PR = 190, PT = 72, PB = 140, PX = v => PL + (PR - PL) * v / 5, PY = c => PB - (c - 0.3) / 0.7 * (PB - PT - 4);
+    el("path", { d: `M${PL},${PT}V${PB}H${PR}`, fill: "none", stroke: "#9aa1a9", "stroke-width": 1.2 }, s);
+    let d = ""; for (let i = 0; i <= 60; i++) { const v = 5 * i / 60; d += (i ? "L" : "M") + PX(v).toFixed(1) + "," + PY(Cn(v)).toFixed(1); }
+    el("path", { d, fill: "none", stroke: DARK, "stroke-width": 2.2 }, s);
+    txt("C", PL - 8, PT + 6, s, { "text-anchor": "end", class: "tt" }); txt("V_R →", PR, PB + 16, s, { "text-anchor": "end" });
+    const dot = el("circle", { r: 5.5, fill: RED }, s);
+    txt("V_R ↑", 232, 92, s, { }); txt("W ↑", 232, 114, s, { }); txt("C ↓", 232, 136, s, { class: "tt" });
+    draws.push(t => { const v = 2.5 - 2.5 * Math.cos(t * 0.45), x = SX(W(v) / 1.5); dep.setAttribute("width", x - L); edge.setAttribute("x1", x); edge.setAttribute("x2", x); wl.setAttribute("x", x);
+      dot.setAttribute("cx", PX(v)); dot.setAttribute("cy", PY(Cn(v))); }); }
+
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches, SPEED = 2.2, t0 = performance.now();
+  const frame = (now) => { const t = still ? 5 : (now - t0) / 1000 * SPEED; draws.forEach(f => f(t)); if (!still) requestAnimationFrame(frame); };
+  requestAnimationFrame(frame);
+})();
+  </script>
   <script src="inference.js"></script>
   <script src="demo.js?v=2"></script>
 

@@ -373,3 +373,16 @@ a.card-link .go { color: var(--accent); font-weight: 600; }
 .eqbox[hidden] { display: none; }
 .eqnote { margin: 0 0 4px; font-size: .82rem; color: var(--muted); line-height: 1.4; }
 .rp-note { color: var(--muted); font-size: .92rem; max-width: 46em; margin: 6px 0 12px; }
+
+#b1 text, #b2 text, #b3 text { font-size: 18px; }
+#b3 .tt, #b1 .tt, #b2 .tt { font-weight: 700; }
+/* ---------- p-n junction page: background infographic, method steps, split plots ---------- */
+.post .phase > .fig.single { max-width: 520px; }
+.post .phase > .fig.pair { max-width: 820px; }
+.fig.pair .pair-imgs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.fig.pair .pair-imgs img { width: 100%; }
+.fam { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 10px; margin-bottom: 14px; }
+.fam div { border: 1px solid var(--border); border-radius: 10px; padding: 8px 8px 6px; text-align: center; color: var(--muted); font-size: .9rem; }
+.fam svg { display: block; width: 100%; height: auto; margin-bottom: 2px; }
+.fam b { color: var(--text); font-weight: 600; }
+@media (max-width: 520px) { .fam { grid-template-columns: repeat(2, 1fr); } }
