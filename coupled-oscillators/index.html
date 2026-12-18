@@ -121,6 +121,8 @@
     <section class="phase">
       <p class="eyebrow">Results</p>
       <h2>Distinct modes, heavy degeneracy</h2>
+
+      <h3>Few frequencies, many modes</h3>
       <p class="task">An $N\times N$ grid has $2N^2$ modes but only $N$ distinct frequencies, each $2N$-fold degenerate. The numerical eigenfrequencies match the formula to $10^{-6}$.</p>
       <table class="mode-table">
         <thead><tr><th>system</th><th>modes</th><th>distinct frequencies (degeneracy)</th></tr></thead>
@@ -139,7 +141,15 @@
       <p class="check"><b>Check.</b> Before trusting any of this, I confirmed that every mass feels zero net force at rest and has exactly four springs, and that $K$ is symmetric and positive definite. That means the system is stable and conservative.</p>
 
       <h3>The simulation finds the same modes</h3>
-      <p class="task">The Fourier peaks of the full nonlinear motion sit right on the predicted lines. For 9 masses they land at 0.764, 1.413 and 1.842, against 0.765, 1.414 and 1.848 predicted (resolution 0.01; spectra in step 6 of the Method). The tiny side peaks are nonlinear combination tones, about $10^{-4}$ of the main ones.</p>
+      <p class="task">The Fourier peaks of the full nonlinear motion sit right on the predicted lines (spectra in step 6 of the Method). The resolution is 0.01.</p>
+      <table class="mode-table">
+        <thead><tr><th>9 masses</th><th>mode 1</th><th>mode 2</th><th>mode 3</th></tr></thead>
+        <tbody>
+          <tr><td>predicted</td><td>0.765</td><td>1.414</td><td>1.848</td></tr>
+          <tr><td>simulated peak</td><td>0.764</td><td>1.413</td><td>1.842</td></tr>
+        </tbody>
+      </table>
+      <p class="task">The tiny side peaks are nonlinear combination tones, about $10^{-4}$ of the main ones.</p>
       <p class="check"><b>Check.</b> With no driving, the energy of the nonlinear 9-mass motion stays constant to $6\times10^{-10}$ (relative). With a driving force, the work&ndash;energy theorem holds to $|\Delta E - W| = 3\times10^{-11}$. So the integrator isn't leaking energy.</p>
 
       <h3>Rows really are independent</h3>
@@ -152,7 +162,9 @@
       <p class="check"><b>Check.</b> A test that can't fail proves nothing, so there's a control. The 2-mass system isn't square, and there the two responses differ by 0.37.</p>
 
       <h3>Tension couples the rows</h3>
-      <p class="task">Pre-stretch every spring ($L_0 = (1-s)L$) and it gains a sideways stiffness $ks$, which couples the rows. For 9 masses, the 3 six-fold levels split into 9 two-fold levels, following $\omega_x^2 = 4\sin^2(p\theta) + 4s\sin^2(q\theta)$ with $\theta = \pi/2(n+1)$. The numerics match that formula to $10^{-10}$. The pairs that remain are exactly the $x\leftrightarrow y$ partners the square's symmetry demands.</p>
+      <p class="task">Pre-stretch every spring ($L_0 = (1-s)L$) and it gains a sideways stiffness $ks$, which couples the rows. For 9 masses, the 3 six-fold levels split into 9 two-fold levels, following</p>
+      <div class="eqn">$$\omega_x^2 = 4\sin^2(p\theta) + 4s\sin^2(q\theta),\qquad \theta = \frac{\pi}{2(n+1)}$$</div>
+      <p class="task">The numerics match that formula to $10^{-10}$. The pairs that remain are exactly the $x\leftrightarrow y$ partners the square's symmetry demands.</p>
       <figure class="fig narrow">
         <img src="media/degeneracy_splitting.png" alt="Frequencies of the 9-mass grid against stretch: three six-fold levels splitting into nine two-fold levels" loading="lazy">
         <figcaption>9 masses: normal-mode frequencies against the stretch $s$.</figcaption>
@@ -171,8 +183,11 @@
     <section class="phase">
       <p class="eyebrow">Charges and a magnetic field</p>
       <h2>The classical Zeeman effect</h2>
+
       <h3>One charge: a line splits in two</h3>
-      <p class="task">The field turns the mass's two equal modes into two circular ones: a slow counter-clockwise circle ($\omega_- = 1.516$) and a fast clockwise one ($\omega_+ = 1.716$), with $\omega_\pm = \sqrt{\omega_0^2 + \omega_c^2/4} \pm \omega_c/2$. The gap is exactly $\omega_c = qB/m$ (here 0.2), the normal Zeeman splitting. A straight swing is the sum of the two, so its direction slowly turns at $\omega_c/2$, like a Foucault pendulum.</p>
+      <p class="task">The field turns the mass's two equal modes into two circular ones, a slow counter-clockwise circle and a fast clockwise one:</p>
+      <div class="eqn">$$\omega_\pm = \sqrt{\omega_0^2 + \omega_c^2/4} \pm \omega_c/2$$</div>
+      <p class="task">Here $\omega_- = 1.516$ and $\omega_+ = 1.716$. The gap is exactly $\omega_c = qB/m$ (here 0.2), the normal Zeeman splitting. A straight swing is the sum of the two, so its direction slowly turns at $\omega_c/2$, like a Foucault pendulum.</p>
       <div class="clips clips-1 wide">
         <figure class="clip">
           <video muted loop playsinline controls preload="none" poster="media/zeeman_one_mass.jpg"><source src="media/zeeman_one_mass.mp4" type="video/mp4"></video>
@@ -190,15 +205,9 @@
         </figure>
       </div>
       <p class="check"><b>Check.</b> Remember the mirror test from earlier? With the field on, it should now fail, because a magnetic field breaks $x\leftrightarrow y$ mirror symmetry. It does: the mirrored run differs by 0.16. Flip the field as well and the two runs agree again to $5\times10^{-14}$.</p>
-      <table class="mode-table">
-        <thead><tr><th>system</th><th>modes</th><th>distinct: tension only</th><th>+ magnetic field ($\omega_c=0.2$)</th><th>+ Coulomb too ($g=0.1$)</th></tr></thead>
-        <tbody>
-          <tr><td>1 mass</td><td>2</td><td>1</td><td>2</td><td>2</td></tr>
-          <tr><td>2 masses</td><td>4</td><td>4</td><td>4</td><td>4</td></tr>
-          <tr><td>4 masses</td><td>8</td><td>4</td><td>6</td><td>8</td></tr>
-          <tr><td>9 masses</td><td>18</td><td>9</td><td>12</td><td>18</td></tr>
-        </tbody>
-      </table>
+
+      <h3>The field splits only some pairs</h3>
+      <p class="task">It couples the $x$ and $y$ motion of the same mass, so only patterns that look the same in $x$ and $y$ ($p = q$) split. An $N\times N$ grid goes from $N^2$ to $N^2+N$ frequencies.</p>
       <figure class="fig">
         <img src="media/zeeman_splitting.png" alt="Mode frequencies against magnetic field for 1, 2, 4 and 9 masses; some lines split by exactly the cyclotron frequency and others only shift" loading="lazy">
         <figcaption>Mode frequencies against the field. Violet lines split by exactly $\omega_c$; grey lines only shift.</figcaption>
@@ -208,13 +217,25 @@
         <figcaption>The distinct frequencies of each system. Violet: pairs that split. Grey: pairs that only shift.</figcaption>
       </figure>
 
-      <h3>The field splits only some pairs</h3>
-      <p class="task">It couples the $x$ and $y$ motion of the same mass, so only patterns that look the same in $x$ and $y$ ($p = q$) split. An $N\times N$ grid goes from $N^2$ to $N^2+N$ frequencies. Coulomb repulsion mixes the other patterns and splits the rest, though some of those last gaps are tiny (down to 0.0003).</p>
+      <h3>Coulomb repulsion splits the rest</h3>
+      <p class="task">Repulsion between the charges mixes the other patterns and splits them too, though some of those last gaps are tiny (down to 0.0003).</p>
       <figure class="fig narrow">
         <img src="media/zeeman_coulomb.png" alt="Mode frequencies of 9 like charges against the Coulomb strength: 12 lines become 18" loading="lazy">
         <figcaption>9 like charges in the field: 12 lines become 18 as the Coulomb strength $g$ grows.</figcaption>
       </figure>
-      <p class="task">The simulation agrees. For all four systems, with the field off and on, the number of Fourier peaks equals the number of predicted frequencies, and every peak sits within 0.0012 of its prediction (resolution 0.0025).</p>
+      <p class="task">Here is the count of distinct frequencies as each ingredient is added.</p>
+      <table class="mode-table">
+        <thead><tr><th>system</th><th>modes</th><th>distinct: tension only</th><th>+ magnetic field ($\omega_c=0.2$)</th><th>+ Coulomb too ($g=0.1$)</th></tr></thead>
+        <tbody>
+          <tr><td>1 mass</td><td>2</td><td>1</td><td>2</td><td>2</td></tr>
+          <tr><td>2 masses</td><td>4</td><td>4</td><td>4</td><td>4</td></tr>
+          <tr><td>4 masses</td><td>8</td><td>4</td><td>6</td><td>8</td></tr>
+          <tr><td>9 masses</td><td>18</td><td>9</td><td>12</td><td>18</td></tr>
+        </tbody>
+      </table>
+
+      <h3>The simulation agrees</h3>
+      <p class="task">For all four systems, with the field off and on, the number of Fourier peaks equals the number of predicted frequencies, and every peak sits within 0.0012 of its prediction (resolution 0.0025).</p>
       <figure class="fig narrow">
         <img src="media/zeeman_spectra.png" alt="Fourier spectra of the four systems with the field off (grey) and on (violet)" loading="lazy">
         <figcaption>Simulated spectra, field off (grey) and on (violet).</figcaption>
@@ -224,13 +245,14 @@
     <section class="phase">
       <p class="eyebrow">Light on a crystal</p>
       <h2>A toy salt crystal</h2>
-      <p class="task">Why does salt absorb one band of infrared light? Light pushes + and &minus; charges in opposite directions. With alternating charges, 92% of the absorption goes to a single mode at $\omega = 1.877$, where neighbours move oppositely. With 9 like charges, 97% goes to the mode at $\omega = 0.829$, where all the masses move together. Eight of the 13 distinct frequencies absorb nothing at all.</p>
+      <p class="task">Why does salt absorb one band of infrared light? Light pushes + and &minus; charges in opposite directions, so the pattern of charges decides which mode it can drive. Here is uniform light on 9 like charges and on 9 alternating charges.</p>
       <div class="clips clips-1 wide">
         <figure class="clip">
           <video muted loop playsinline controls preload="none" poster="media/salt_light.jpg"><source src="media/salt_light.mp4" type="video/mp4"></video>
           <figcaption>Uniform light on 9 like charges (left) and on 9 alternating charges (right).</figcaption>
         </figure>
       </div>
+      <p class="task">With alternating charges, 92% of the absorption goes to a single mode at $\omega = 1.877$, where neighbours move oppositely. With 9 like charges, 97% goes to the mode at $\omega = 0.829$, where all the masses move together. Eight of the 13 distinct frequencies absorb nothing at all.</p>
       <figure class="fig">
         <img src="media/salt_absorption.png" alt="Absorption spectra for like charges and alternating charges, with predicted shares marked" loading="lazy">
         <figcaption>Absorption spectra. Circles are the predicted shares.</figcaption>
