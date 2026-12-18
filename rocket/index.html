@@ -5,7 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Teaching a Rocket to Fly to Another Planet | Avash</title>
   <meta name="description" content="Reinforcement learning, one phase at a time: land, launch, leave orbit, and land on another planet.">
-  <link rel="stylesheet" href="../style.css?v=12">
+  <link rel="stylesheet" href="../style.css?v=16">
+  <script>
+    window.MathJax = { tex: { inlineMath: [['$', '$'], ['\\(', '\\)']] }, startup: { typeset: false } };
+  </script>
+  <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js"></script>
 </head>
 <body>
 
@@ -79,15 +83,22 @@
       <h2>Reinforcement learning in one toy</h2>
       <div class="toy">
         <img src="media/rl_toy.gif" alt="Six episodes of the 1D rocket lander, from untrained to trained" loading="lazy">
-        <ul class="rewards">
-          <li><b>State:</b> the 1D rocket's height (plus its speed and fuel left)</li>
-          <li><b>Action:</b> the agent's thrust: off, hover, or full</li>
-          <li><b>+100</b> safe touchdown (under 2 m/s)</li>
-          <li><b>&minus;speed</b> for a crash: a softer crash is less bad <span class="eq">(&minus;v, the impact speed in m/s)</span></li>
-          <li><b>&minus;</b> a little for every second of thrust (fuel) <span class="eq">(&minus;0.1 &times; thrust/thrust_max per step)</span></li>
-          <li><b>&minus;50</b> for flying away</li>
-          <li>The agent tries, gets scored, and keeps what worked: after 60,000 tries it lands every time.</li>
-        </ul>
+        <div class="toy-text">
+          <p class="task small"><b>It sees:</b> the 1D rocket's height (plus its speed and fuel left). <b>It does:</b> thrust off, hover, or full.</p>
+        <div class="rp">
+          <div class="rp-col rp-pos"><h4>Rewards</h4>
+          <div class="rp-item"><span class="chip pos">+100</span><div class="rp-text">safe touchdown (under 2 m/s)</div></div>
+          </div>
+          <div class="rp-col rp-neg"><h4>Penalties</h4>
+          <div class="rp-item"><span class="chip neg">&minus;v</span><div class="rp-text">crash: a softer crash is less bad <button type="button" class="eqlink" aria-expanded="false">equation</button>
+            <div class="eqbox" hidden>$$-v$$<p class="eqnote"><i>v</i> is the impact speed in m/s.</p></div></div></div>
+          <div class="rp-item"><span class="chip neg">&minus;0.1</span><div class="rp-text">a little for every step of thrust (fuel) <button type="button" class="eqlink" aria-expanded="false">equation</button>
+            <div class="eqbox" hidden>$$-0.1\,\frac{T}{T_{\max}}$$<p class="eqnote">Charged every step; <i>T</i> is the thrust.</p></div></div></div>
+          <div class="rp-item"><span class="chip neg">&minus;50</span><div class="rp-text">flying away</div></div>
+          </div>
+        </div>
+          <p class="rp-note">The agent tries, gets scored, and keeps what worked: after 60,000 tries it lands every time.</p>
+        </div>
       </div>
     </section>
 
@@ -163,18 +174,32 @@
 
 
 
-      <section class="phase">
+      <section class="phase" id="phase1">
         <p class="eyebrow">Phase 1</p>
         <h2>Land on a pad from space</h2>
         <p class="task">Start 10 km up, falling, nose pointed at the planet. Touch down on a 25 m pad.</p>
-        <ul class="rewards">
-          <li><b>+</b> closer to the pad centre <span class="eq">(&minus;15 &times; log(1 + dist/pad_radius), at touchdown)</span></li>
-          <li><b>+</b> slower at touchdown (safe below 2.5 m/s) <span class="eq">(&minus;20 &times; log(1 + speed/v_safe))</span></li>
-          <li><b>+</b> nose pointing up <span class="eq">(&minus;30 per radian of tilt)</span>, not spinning <span class="eq">(&minus;6 per rad/s, capped at 5)</span></li>
-          <li><b>+120</b> safe landing, <b>+80</b> more for a near-perfect one <span class="eq">(&times; a Gaussian in distance, speed, tilt and spin together)</span></li>
-          <li><b>&minus;</b> fuel burned <span class="eq">(&minus;0.6 &times; throttle per second)</span>; falling faster than the engine can stop <span class="eq">(&minus;0.01 &times; excess sink rate per second)</span></li>
-          <li><b>&minus;150</b> never reaching the ground</li>
-        </ul>
+        <div class="rp">
+          <div class="rp-col rp-pos"><h4>Rewards</h4>
+          <div class="rp-item"><span class="chip pos">+120</span><div class="rp-text">safe landing</div></div>
+          <div class="rp-item"><span class="chip pos">+80</span><div class="rp-text">more for a near-perfect landing <button type="button" class="eqlink" aria-expanded="false">equation</button>
+            <div class="eqbox" hidden>$$+80\times G(d,\,v,\,\theta,\,\omega)$$<p class="eqnote"><i>G</i> is a Gaussian in distance, speed, tilt and spin together: 1 for a perfect landing, falling toward 0 away from it.</p></div></div></div>
+          </div>
+          <div class="rp-col rp-neg"><h4>Penalties</h4>
+          <div class="rp-item"><span class="chip neg">&minus;</span><div class="rp-text">distance from the pad centre, at touchdown <button type="button" class="eqlink" aria-expanded="false">equation</button>
+            <div class="eqbox" hidden>$$-15\,\ln\!\Big(1+\frac{d}{r_{\rm pad}}\Big)$$</div></div></div>
+          <div class="rp-item"><span class="chip neg">&minus;</span><div class="rp-text">touchdown speed (safe below 2.5 m/s) <button type="button" class="eqlink" aria-expanded="false">equation</button>
+            <div class="eqbox" hidden>$$-20\,\ln\!\Big(1+\frac{v}{v_{\rm safe}}\Big)$$</div></div></div>
+          <div class="rp-item"><span class="chip neg">&minus;</span><div class="rp-text">tilt away from nose-up <button type="button" class="eqlink" aria-expanded="false">equation</button>
+            <div class="eqbox" hidden>$$-30\,\theta$$<p class="eqnote">&theta; is the tilt in radians.</p></div></div></div>
+          <div class="rp-item"><span class="chip neg">&minus;</span><div class="rp-text">spinning at touchdown <button type="button" class="eqlink" aria-expanded="false">equation</button>
+            <div class="eqbox" hidden>$$-\min\!\big(6\,|\omega|,\ 5\big)$$<p class="eqnote">|&omega;| is the spin in rad/s; this penalty is capped at 5.</p></div></div></div>
+          <div class="rp-item"><span class="chip neg">&minus;0.6/s</span><div class="rp-text">fuel burned <button type="button" class="eqlink" aria-expanded="false">equation</button>
+            <div class="eqbox" hidden>$$-0.6\times\text{throttle}$$<p class="eqnote">Charged every second.</p></div></div></div>
+          <div class="rp-item"><span class="chip neg">&minus;</span><div class="rp-text">falling faster than the engine can stop <button type="button" class="eqlink" aria-expanded="false">equation</button>
+            <div class="eqbox" hidden>$$-0.01\times(\text{excess sink rate})$$<p class="eqnote">Charged every second.</p></div></div></div>
+          <div class="rp-item"><span class="chip neg">&minus;150</span><div class="rp-text">never reaching the ground</div></div>
+          </div>
+        </div>
         <p class="result">Learned from scratch: lands <b>99.8%</b> of test starts after 1000 generations.</p>
         <div class="clips clips-3">
         <figure class="clip">
@@ -198,13 +223,19 @@
         <p class="eyebrow">Phase 2</p>
         <h2>Launch into orbit</h2>
         <p class="task">Start on the pad. Reach a circular orbit 3 km up, and stop rotating.</p>
-        <ul class="rewards">
-          <li><b>+</b> orbit energy close to the target circle's, <b>+</b> round (eccentricity near 0) with lowest point above 2 km, <b>+</b> in the right plane
-            <span class="eq">(each error e enters as &minus;100 &times; e/e_pad &minus; 10 &times; log(1 + e/scale), paid every step and again at the end)</span></li>
-          <li><b>+100</b> stable orbit (2&ndash;4 km) at the end of 200 s</li>
-          <li><b>&minus;</b> fuel burned <span class="eq">(&minus;0.3 &times; throttle per second)</span>; <b>&minus;2</b> per radian the rocket turns</li>
-          <li><b>&minus;30</b> crashing, escaping, or rotating faster than 0.25 rad/s</li>
-        </ul>
+        <div class="rp">
+          <div class="rp-col rp-pos"><h4>Rewards</h4>
+          <div class="rp-item"><span class="chip pos">+100</span><div class="rp-text">stable orbit (2&ndash;4 km) at the end of 200 s</div></div>
+          </div>
+          <div class="rp-col rp-neg"><h4>Penalties</h4>
+          <div class="rp-item"><span class="chip neg">&minus;</span><div class="rp-text">orbit errors: wrong energy, not round (or lowest point under 2 km), wrong plane <button type="button" class="eqlink" aria-expanded="false">equation</button>
+            <div class="eqbox" hidden>$$-100\,\frac{e}{e_{\rm pad}}-10\,\ln\!\Big(1+\frac{e}{\rm scale}\Big)$$<p class="eqnote">Applied to each error <i>e</i> separately (energy, roundness, plane), every step and again at the end.</p></div></div></div>
+          <div class="rp-item"><span class="chip neg">&minus;0.3/s</span><div class="rp-text">fuel burned <button type="button" class="eqlink" aria-expanded="false">equation</button>
+            <div class="eqbox" hidden>$$-0.3\times\text{throttle}$$<p class="eqnote">Charged every second.</p></div></div></div>
+          <div class="rp-item"><span class="chip neg">&minus;2</span><div class="rp-text">per radian the rocket turns</div></div>
+          <div class="rp-item"><span class="chip neg">&minus;30</span><div class="rp-text">crashing, escaping, or rotating faster than 0.25 rad/s</div></div>
+          </div>
+        </div>
         <p class="result">The first networks reached orbit but <b>tumbled ~5 turns</b> on the way up. Fix: imitate a smooth autopilot, then RL with the spin limit: <b>100%</b> stable orbits, turning 3.8 rad instead of 33, on <b>35% less fuel</b>.</p>
         <div class="clips clips-3">
         <figure class="clip">
@@ -228,14 +259,21 @@
         <p class="eyebrow">Phase 3</p>
         <h2>Leave orbit toward planet B</h2>
         <p class="task">A classical planner picks the launch window and the escape velocity that leads to B. The network does the burn.</p>
-        <ul class="rewards">
-          <li><b>+</b> escape velocity close to the target (size and direction)
-            <span class="eq">(&minus;100 &times; error/start_error &minus; 10 &times; log(1 + error/0.3 m/s))</span></li>
-          <li><b>+100</b> within 1 m/s and not spinning</li>
-          <li><b>&minus;</b> fuel burned <span class="eq">(&minus;0.3 &times; throttle per second)</span>; spinning <span class="eq">(&minus;0.5 &times; |spin| per second)</span></li>
-          <li><b>&minus;100</b> hitting the planet</li>
-          <li>First 3 tries learned to <b>never fire the engine</b>; fixed by capping penalties and a curriculum</li>
-        </ul>
+        <div class="rp">
+          <div class="rp-col rp-pos"><h4>Rewards</h4>
+          <div class="rp-item"><span class="chip pos">+100</span><div class="rp-text">within 1 m/s of the target and not spinning</div></div>
+          </div>
+          <div class="rp-col rp-neg"><h4>Penalties</h4>
+          <div class="rp-item"><span class="chip neg">&minus;</span><div class="rp-text">escape velocity off target (size and direction) <button type="button" class="eqlink" aria-expanded="false">equation</button>
+            <div class="eqbox" hidden>$$\begin{aligned}&-100\,\frac{\text{error}}{\text{start error}}\\&-10\,\ln\!\Big(1+\frac{\text{error}}{0.3\ \text{m/s}}\Big)\end{aligned}$$</div></div></div>
+          <div class="rp-item"><span class="chip neg">&minus;0.3/s</span><div class="rp-text">fuel burned <button type="button" class="eqlink" aria-expanded="false">equation</button>
+            <div class="eqbox" hidden>$$-0.3\times\text{throttle}$$<p class="eqnote">Charged every second.</p></div></div></div>
+          <div class="rp-item"><span class="chip neg">&minus;0.5</span><div class="rp-text">spinning <button type="button" class="eqlink" aria-expanded="false">equation</button>
+            <div class="eqbox" hidden>$$-0.5\,|\omega|$$<p class="eqnote">Charged every second; |&omega;| is the spin.</p></div></div></div>
+          <div class="rp-item"><span class="chip neg">&minus;100</span><div class="rp-text">hitting the planet</div></div>
+          </div>
+        </div>
+        <p class="rp-note">The first 3 tries learned to <b>never fire the engine</b>; fixed by capping penalties and a curriculum.</p>
         <p class="result">Learned from scratch, then re-fitted when the launch changed: on course in <b>99%</b> of tests, typically within 0.1 m/s.</p>
         <div class="clips clips-3">
         <figure class="clip">
@@ -258,7 +296,7 @@
       <section class="phase">
         <p class="eyebrow">Phase 4</p>
         <h2>Land on planet B (reusing phase 1)</h2>
-        <p class="task">Arrives 40 km up at ~180 m/s: four times higher and much faster than phase 1. Same reward as phase 1.</p>
+        <p class="task">Arrives 40 km up at ~180 m/s: four times higher and much faster than phase 1. <b>Same rewards and penalties as <a href="#phase1">phase 1</a>.</b></p>
         <ul class="rewards">
           <li>Phase-1 network, unchanged: lands <b>93%</b> of arrivals</li>
           <li>Re-fitted for 300 generations: <b>98%</b></li>
@@ -354,6 +392,15 @@
       fig.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); open(); } });
     });
     box.addEventListener("click", () => box.close());
+  </script>
+  <script>
+    // "equation" links: show or hide the formula under a reward or penalty
+    document.addEventListener("click", (e) => {
+      const b = e.target.closest(".eqlink"); if (!b) return;
+      const box = b.parentElement.querySelector(".eqbox"), open = box.hidden;
+      box.hidden = !open; b.setAttribute("aria-expanded", open); b.textContent = open ? "hide" : "equation";
+      if (open && window.MathJax && MathJax.typesetPromise) MathJax.typesetPromise([box]);
+    });
   </script>
 </body>
 </html>
