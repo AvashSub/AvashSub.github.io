@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Doping Profiles from C-V Curves with a Generative Model | Avash</title>
   <meta name="description" content="A generative model recovers hidden doping profiles from noisy capacitance-voltage curves, with tested error bars and a live demo that shows where it works and where it fails.">
-  <link rel="stylesheet" href="../style.css?v=17">
+  <link rel="stylesheet" href="../style.css?v=18">
   <script>
     window.MathJax = { tex: { inlineMath: [['$', '$'], ['\\(', '\\)']] } };
   </script>
@@ -115,6 +115,8 @@
         <figcaption>The C-V curve of that profile. Capacitance falls as the edge moves deeper.</figcaption>
       </figure>
 
+      <p class="check"><b>Check.</b> Uniform doping has a closed-form depletion width, and the simulator reproduces it to $6\times10^{-4}$ (relative). So the forward model can be trusted.</p>
+
       <h3>5. The gray band</h3>
       <p class="task">The curve can only measure depths the depletion edge actually reaches. Between $W(0\ \mathrm{V})$ and $W(5\ \mathrm{V})$ the edge sweeps through the crystal, and that stretch is the <b>gray band</b>: the only part of $N(x)$ the data can constrain. Shallower or deeper than the band, the profile is invisible to the measurement. The same band appears in the demo and in every result plot.</p>
       <p class="task">Where the band sits depends on the doping. Heavier doping packs more charge into each micron, so the edge barely moves and the band is shallow and narrow (left). Light doping gives a deep, wide band (right).</p>
@@ -127,17 +129,25 @@
       <p class="task">A variational autoencoder (VAE) squeezes each 128-point profile into four numbers $\mathbf z$ and rebuilds it with its decoder $D$. It was trained on 10,000 synthetic profiles, so decoding any $\mathbf z$ gives a plausible profile. The sliders in the demo are these four numbers.</p>
       <div class="eqn">$$\mathbf z=(z_1,z_2,z_3,z_4),\qquad N(x)\approx D(\mathbf z)$$</div>
 
+      <p class="check"><b>Check.</b> All four latent numbers are actually used (3.5 to 4.7 nats of information each), and only 0.3% of random $z$ decode outside $10^{15}$&ndash;$10^{17}$ cm$^{-3}$. So the model neither wastes dimensions nor produces nonsense.</p>
+
       <h3>7. Search</h3>
       <p class="task">To run a measurement backwards, $\mathbf z$ is moved until the decoded profile produces the measured curve. Each guess is turned into a simulated curve with the forward model above, and scored by how far it lands from the measured curve. The noise is relative (about $\sigma=1\%$ of each reading), so the misfit is taken on $\ln C$. 64 random guesses are started and allowed to close in on the curve:</p>
       <div class="eqn">$$\chi^2(\mathbf z)=\frac1n\sum_{i=1}^{n}\frac{\big(\ln C_i-\ln C^{\rm sim}_i(\mathbf z)\big)^2}{\sigma^2}$$</div>
+
+      <p class="check"><b>Check.</b> The demo's JavaScript gives the same C-V curves as the Python notebook to 4 parts in a million. So the page runs the same physics as the notebook.</p>
 
       <h3>8. Error bars</h3>
       <p class="task">One best $\mathbf z$ would give one overconfident answer. Instead, every $\mathbf z$ is sampled in proportion to how well it explains the curve (tempered Monte Carlo: the fit is switched on gradually so the samples don't get stuck), and the spread of the decoded profiles is the error bar. The prior $p(\mathbf z)$ is the distribution of the training profiles.</p>
       <div class="eqn">$$p(\mathbf z\,|\,C)\ \propto\ p(\mathbf z)\,\exp\!\Big(-\tfrac12\sum_i\frac{\big(\ln C_i-\ln C^{\rm sim}_i(\mathbf z)\big)^2}{\sigma^2}\Big)$$</div>
 
+      <p class="check"><b>Check.</b> A sampler that can't be tested proves nothing, so there is a self-test: when the true profile comes from the model itself, its 90% bands hold it 88&ndash;89% of the time. That is what a 90% band should do.</p>
+
       <h3>9. Baselines</h3>
       <p class="task">For comparison, the textbook formula reads the profile straight off the slope of $1/C^2$. It is used both plain and with a smoothed derivative:</p>
       <div class="eqn">$$N(W)=\frac{2}{q\,\varepsilon_s A^2\,d(1/C^2)/dV_R}$$</div>
+
+      <p class="check"><b>Check.</b> Without noise, the textbook formula inverts the simulator to 0.5% (uniform) and 1.7% (ramp). So the baseline is a fair opponent: it only loses once noise is added.</p>
     </section>
 
     <section class="phase">
@@ -214,16 +224,7 @@
         <figcaption>200 cases per shape. Red zone: wrong with no warning.</figcaption>
       </figure>
 
-      <details class="more">
-        <summary>Checks behind these results</summary>
-        <ul class="rewards">
-          <li>Uniform doping reproduces the analytic depletion width to $6\times10^{-4}$, and the textbook formula inverts the simulator to 0.5% (uniform) and 1.7% (ramp) without noise.</li>
-          <li>All four latent numbers are used (3.5 to 4.7 nats each), and only 0.3% of random $z$ decode outside $10^{15}$&ndash;$10^{17}$ cm$^{-3}$.</li>
-          <li>The sampler passes a self-test: when the truth comes from the model itself, its 90% bands hold it 88&ndash;89% of the time.</li>
-          <li>The alarm is set on validation profiles to ring for 5% of good cases. On the test set it rings for 8%, and 2% of familiar profiles are more than 10% off.</li>
-          <li>The demo's JavaScript gives the same C-V curves as the Python notebook to 4 parts in a million.</li>
-        </ul>
-      </details>
+      <p class="check"><b>Check.</b> The alarm threshold is set on validation profiles to ring for 5% of good cases. On the test set it rings for 8%, and 2% of familiar profiles are more than 10% off.</p>
     </section>
 
     <section class="phase">
