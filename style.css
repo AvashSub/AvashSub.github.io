@@ -339,3 +339,10 @@ a.card-link .go { color: var(--accent); font-weight: 600; }
 .eqn { margin: 4px auto 14px; overflow-x: auto; }
 .eqn mjx-container { margin: .4em 0 !important; }
 .post .phase .info .ph h3 { margin: 0; }
+
+/* ---------- Uniform figure size (coupled oscillators page) ---------- */
+/* every figure fits the same box: at most 700 px wide and 420 px tall, never stretched */
+.post.uniform .phase > .fig, .post.uniform .phase > .fig.narrow { max-width: 700px; }
+.post.uniform .fig img { width: auto; max-width: 100%; max-height: 420px; margin: 0 auto; }
+.post.uniform .phase > .clips, .post.uniform .phase > .clips.wide { max-width: 700px; }
+.post.uniform .fig figcaption { text-align: center; }
