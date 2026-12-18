@@ -78,22 +78,22 @@
       <p class="eyebrow">Method</p>
       <h2>Simulate the full motion, compare with theory</h2>
 
-      <h3>1. Set up the system</h3>
+      <h3>1. Setup</h3>
       <p class="task">Masses sit on an evenly spaced grid in a $3\times3$ box (1&times;1, 2&times;1, 2&times;2, 3&times;3). Springs join neighbours and tie the outer masses to the walls, so every mass has four springs. At rest, every spring sits at its natural length.</p>
       <figure class="fig">
         <img src="media/systems_at_rest.png" alt="The four systems at rest: 1, 2, 4 and 9 masses on springs inside a square box" loading="lazy">
         <figcaption>The four systems at rest. Zigzags are springs; the box walls are fixed.</figcaption>
       </figure>
 
-      <h3>2. Write down the motion</h3>
+      <h3>2. Equation of motion</h3>
       <p class="task">Newton's law, with Hooke springs that act along their own, moving, length. This is the full nonlinear problem, not the small-oscillation approximation.</p>
       <div class="eqn">$$m_i\,\ddot{\mathbf r}_i=\sum_{s\ni i}-k\,(L_s-L_{0,s})\,\hat{\mathbf u}_s+\mathbf F_i(t)$$</div>
 
-      <h3>3. Integrate it numerically</h3>
+      <h3>3. Numerical integration</h3>
       <p class="task">There is no closed-form solution, so I step the equations forward in time. I rewrite them as first-order equations and hand them to <code>scipy.integrate.solve_ivp</code> (DOP853, rtol $10^{-10}$).</p>
       <div class="eqn">$$\dot{\mathbf r}=\mathbf v,\qquad \dot{\mathbf v}=\mathbf a(\mathbf r,t)$$</div>
 
-      <h3>4. Find the normal modes</h3>
+      <h3>4. Normal modes</h3>
       <p class="task">The stiffness matrix comes from finite differences of the simulation's own force function, so it can't disagree with the simulation. Its eigenvectors are the mode shapes, and its eigenvalues give the frequencies.</p>
       <div class="eqn">$$K=-\frac{\partial\mathbf F}{\partial\mathbf r},\qquad K\mathbf v=\omega^2 M\mathbf v$$</div>
       <figure class="fig">
@@ -101,18 +101,18 @@
         <figcaption>9 masses: the 3 distinct mode shapes. Any row (or any column, in $y$) gives the same frequencies.</figcaption>
       </figure>
 
-      <h3>5. Compare with theory</h3>
+      <h3>5. Theory</h3>
       <p class="task">An unstretched spring barely resists sideways motion, so every row is an independent 1D chain in $x$, and every column is one in $y$. A chain of $N$ masses has a known answer:</p>
       <div class="eqn">$$\omega_p=2\sin\!\Big(\frac{p\pi}{2(N+1)}\Big),\qquad p=1,\dots,N$$</div>
 
-      <h3>6. Test the simulation itself</h3>
+      <h3>6. Simulation test</h3>
       <p class="task">Kick one corner mass slightly, run to $t = 600$, and Fourier-transform the motion. If the simulation is right, the peaks land on the predicted modes.</p>
       <figure class="fig narrow">
         <img src="media/kick_spectra.png" alt="Fourier spectra of a corner kick for each system, with predicted normal modes as dashed lines" loading="lazy">
         <figcaption>Power spectrum after a corner kick (log scale). Dashed lines are the predicted normal modes.</figcaption>
       </figure>
 
-      <h3>7. Add charges and a field</h3>
+      <h3>7. Charges and a magnetic field</h3>
       <p class="task">For the second half of the project, every mass gets a charge $q = \pm1$. A magnetic field $B\hat{\mathbf z}$ adds a sideways force, and a Coulomb force of strength $g$ acts between every pair. The springs are also pre-stretched ($s = 0.3$).</p>
       <div class="eqn">$$m_i\,\ddot{\mathbf r}_i=\dots+q_i\,\mathbf v_i\times B\hat{\mathbf z}+g\sum_{j\ne i}q_iq_j\,\frac{\mathbf r_i-\mathbf r_j}{|\mathbf r_i-\mathbf r_j|^3}$$</div>
       <p class="task">With $|q| = m = 1$ the cyclotron frequency is $\omega_c = qB/m = B$, and the field points out of the page. In every figure and animation, orange <b>+</b> is a positive charge and blue <b>&minus;</b> is a negative one.</p>
