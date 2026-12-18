@@ -346,3 +346,9 @@ a.card-link .go { color: var(--accent); font-weight: 600; }
 .post.uniform .fig img { width: auto; max-width: 100%; max-height: 420px; margin: 0 auto; }
 .post.uniform .phase > .clips, .post.uniform .phase > .clips.wide { max-width: 700px; }
 .post.uniform .fig figcaption { text-align: center; }
+
+/* ---------- Zeeman background infographic (three panels) ---------- */
+@media (min-width: 760px) { .info.three { grid-template-columns: repeat(3, 1fr); } }
+.info.three svg text { font-size: 16px; }
+.info .ring { fill: none; stroke: #c9ced4; stroke-width: 1.2; stroke-dasharray: 3 3; }
+.info .bdot { fill: #c9ced4; }

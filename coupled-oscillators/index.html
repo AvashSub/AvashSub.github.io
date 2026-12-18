@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>2D Coupled Harmonic Oscillators | Avash</title>
   <meta name="description" content="Masses on springs in a square box, from 1 to 9 masses: hugely degenerate normal modes, split by tension, a magnetic field (the classical Zeeman effect) and Coulomb repulsion.">
-  <link rel="stylesheet" href="../style.css?v=14">
+  <link rel="stylesheet" href="../style.css?v=15">
   <script>
     window.MathJax = { tex: { inlineMath: [['$', '$'], ['\\(', '\\)']] } };
   </script>
@@ -183,6 +183,27 @@
     <section class="phase">
       <p class="eyebrow">Charges and a magnetic field</p>
       <h2>The classical Zeeman effect</h2>
+      <p class="task">Background in three steps. The field strength is exaggerated in the drawings so you can see the effect.</p>
+        <div class="info three">
+          <div class="panel">
+            <div class="ph"><span class="num">1</span><h3>A field bends motion</h3></div>
+            <div class="art"><svg id="z1" viewBox="0 0 360 170" role="img" aria-label="A positive charge moving in a circle in a magnetic field pointing out of the page, with its velocity and the sideways magnetic force."></svg></div>
+            <p>A magnetic force pushes a moving charge <b>sideways</b>, so it circles at the cyclotron frequency <b>ω<sub>c</sub> = qB/m</b>.</p>
+          </div>
+
+          <div class="panel">
+            <div class="ph"><span class="num">2</span><h3>Two circles</h3></div>
+            <div class="art"><svg id="z2" viewBox="0 0 360 170" role="img" aria-label="A slow counter-clockwise circle plus a fast clockwise circle add up to a straight swing whose direction slowly turns."></svg></div>
+            <p>A charge on a spring swings round <b>both ways</b>. In the field, clockwise runs faster. Add them and the straight swing <b>slowly turns</b>.</p>
+          </div>
+
+          <div class="panel">
+            <div class="ph"><span class="num">3</span><h3>One line becomes two</h3></div>
+            <div class="art"><svg id="z3" viewBox="0 0 360 170" role="img" aria-label="Turning up the field splits one frequency line into two lines separated by the cyclotron frequency."></svg></div>
+            <p>The two circles differ by exactly <b>ω<sub>c</sub></b>, so a spectral line splits in two. That is the <b>Zeeman effect</b>.</p>
+          </div>
+        </div>
+
 
       <h3>One charge: a line splits in two</h3>
       <p class="task">The field turns the mass's two equal modes into two circular ones, a slow counter-clockwise circle and a fast clockwise one:</p>
@@ -355,6 +376,82 @@ const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const SPEED = 2.2; // radians per second for the ω = 1 mode
 let t0 = performance.now();
 function frame(now) { const t = still ? 1.2 : (now - t0) / 1000 * SPEED; draws.forEach(f => f(t)); if (!still) requestAnimationFrame(frame); }
+requestAnimationFrame(frame);
+
+})();
+  </script>
+
+  <script>
+(() => {
+
+const NS = "http://www.w3.org/2000/svg";
+const el = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
+const txt = (s, x, y, parent, extra = {}) => { const t = el("text", { x, y, ...extra }, parent); t.textContent = s; return t; };
+const RED = "#b3282d", DARK = "#1c2024", VIO = "#6b4fe0", ORG = "#f08a24";
+const draws = [];
+
+/* shared: arrow head marker */
+function defs(svg, id, color) {
+  const d = el("defs", {}, svg), m = el("marker", { id, viewBox: "0 0 10 10", refX: 8, refY: 5, markerWidth: 6, markerHeight: 6, orient: "auto" }, d);
+  el("path", { d: "M0,1L9,5L0,9z", fill: color }, m);
+}
+
+/* ---- panel 1: charge circling in a field out of the page ---- */
+{ const s = document.getElementById("z1"); defs(s, "aD", DARK); defs(s, "aR", RED);
+  for (let i = 0; i < 6; i++) for (let j = 0; j < 4; j++) {
+    const x = 30 + i * 60, y = 22 + j * 42; el("circle", { cx: x, cy: y, r: 5, fill: "none", stroke: "#c9ced4", "stroke-width": 1 }, s); el("circle", { cx: x, cy: y, r: 1.6, class: "bdot" }, s); }
+  const cx = 180, cy = 85, r = 44;
+  el("circle", { cx, cy, r, class: "ring" }, s);
+  const v = el("line", { stroke: DARK, "stroke-width": 2, "marker-end": "url(#aD)" }, s);
+  const f = el("line", { stroke: RED, "stroke-width": 2, "marker-end": "url(#aR)" }, s);
+  const q = el("circle", { r: 9, fill: ORG }, s), qt = txt("+", 0, 0, s, { "text-anchor": "middle", style: "fill:#fff;font-weight:700;font-size:15px" });
+  const vl = txt("v", 0, 0, s, { class: "tt" }), fl = txt("F", 0, 0, s, { class: "tt", style: "fill:" + RED });
+  txt("⊙ B out of the page", 8, 164, s);
+  txt("F = q v × B", 352, 164, s, { "text-anchor": "end", class: "tt" });
+  draws.push(t => { const th = 1.1 * t, px = cx + r * Math.cos(th), py = cy + r * Math.sin(th);
+    q.setAttribute("cx", px); q.setAttribute("cy", py); qt.setAttribute("x", px); qt.setAttribute("y", py + 4.5);
+    const tx = -Math.sin(th), ty = Math.cos(th), nx = -Math.cos(th), ny = -Math.sin(th);
+    v.setAttribute("x1", px + 11 * tx); v.setAttribute("y1", py + 11 * ty); v.setAttribute("x2", px + 36 * tx); v.setAttribute("y2", py + 36 * ty);
+    f.setAttribute("x1", px + 11 * nx); f.setAttribute("y1", py + 11 * ny); f.setAttribute("x2", px + 32 * nx); f.setAttribute("y2", py + 32 * ny);
+    vl.setAttribute("x", px + 46 * tx - 3); vl.setAttribute("y", py + 46 * ty + 4);
+    fl.setAttribute("x", px + 42 * nx - 3); fl.setAttribute("y", py + 42 * ny + 4); }); }
+
+/* ---- panel 2: slow circle + fast circle = turning straight swing ---- */
+const W0 = 1, WC = 0.5, WP = Math.sqrt(W0 * W0 + WC * WC / 4) + WC / 2, WM = Math.sqrt(W0 * W0 + WC * WC / 4) - WC / 2;
+{ const s = document.getElementById("z2"), a = 21, cy = 78, C = [60, 180, 300];
+  C.forEach(x => { el("rect", { x: x - 52, y: cy - 52, width: 104, height: 104, rx: 8, fill: "#fff", stroke: "#e3e5e8" }, s); });
+  el("circle", { cx: C[0], cy, r: a, class: "ring" }, s); el("circle", { cx: C[1], cy, r: a, class: "ring" }, s);
+  const axis = el("line", { stroke: "#cfc6f5", "stroke-width": 2, "stroke-linecap": "round" }, s);
+  const d1 = el("circle", { r: 6, fill: DARK }, s), d2 = el("circle", { r: 6, fill: RED }, s), d3 = el("circle", { r: 6, fill: VIO }, s);
+  txt("+", 120, cy + 5, s, { "text-anchor": "middle", class: "tt", style: "font-size:18px" }); txt("=", 240, cy + 5, s, { "text-anchor": "middle", class: "tt", style: "font-size:18px" });
+  txt("slow ↺", C[0], 158, s, { "text-anchor": "middle", class: "tt", style: "fill:" + DARK }); txt("fast ↻", C[1], 158, s, { "text-anchor": "middle", class: "tt", style: "fill:" + RED });
+  txt("sum", C[2], 158, s, { "text-anchor": "middle", class: "tt", style: "fill:" + VIO });
+  draws.push(t => {
+    d1.setAttribute("cx", C[0] + a * Math.cos(WM * t)); d1.setAttribute("cy", cy - a * Math.sin(WM * t));
+    d2.setAttribute("cx", C[1] + a * Math.cos(WP * t)); d2.setAttribute("cy", cy + a * Math.sin(WP * t));
+    const wb = (WP + WM) / 2, D = WC / 2 * t, A = 2 * a, ux = Math.cos(D), uy = Math.sin(D), p = A * Math.cos(wb * t);
+    axis.setAttribute("x1", C[2] - A * ux); axis.setAttribute("y1", cy - A * uy); axis.setAttribute("x2", C[2] + A * ux); axis.setAttribute("y2", cy + A * uy);
+    d3.setAttribute("cx", C[2] + p * ux); d3.setAttribute("cy", cy + p * uy); }); }
+
+/* ---- panel 3: spectrum, field ramps up and down ---- */
+{ const s = document.getElementById("z3"), L = 26, R = 334, B = 112, lo = 0.4, hi = 1.6, X = w => L + (R - L) * (w - lo) / (hi - lo);
+  el("path", { d: `M${L},${B}H${R}`, class: "ax" }, s);
+  txt("ω₀", X(1), B + 19, s, { "text-anchor": "middle", class: "tt" }); txt("frequency →", R, B + 19, s, { "text-anchor": "end" });
+  el("rect", { x: L, y: 14, width: R - L, height: 7, rx: 3.5, fill: "#ecebf7" }, s);
+  const g = el("rect", { x: L, y: 14, width: 0, height: 7, rx: 3.5, fill: VIO }, s);
+  txt("field B", L, 40, s);
+  const lm = el("line", { stroke: DARK, "stroke-width": 3, "stroke-linecap": "round", y1: B, y2: 58 }, s);
+  const lp = el("line", { stroke: RED, "stroke-width": 3, "stroke-linecap": "round", y1: B, y2: 58 }, s);
+  const br = el("path", { fill: "none", stroke: VIO, "stroke-width": 1.5 }, s);
+  const bl = txt("ωc", 0, 52, s, { "text-anchor": "middle", class: "tt", style: "fill:" + VIO });
+  draws.push(t => { const k = 0.5 - 0.5 * Math.cos(t * 0.45), wc = WC * k * 1.6, h = Math.sqrt(W0 * W0 + wc * wc / 4), wm = h - wc / 2, wp = h + wc / 2;
+    lm.setAttribute("x1", X(wm)); lm.setAttribute("x2", X(wm)); lp.setAttribute("x1", X(wp)); lp.setAttribute("x2", X(wp));
+    g.setAttribute("width", (R - L) * k);
+    const show = X(wp) - X(wm) > 14; br.setAttribute("d", show ? `M${X(wm)},66V62H${X(wp)}V66` : ""); bl.setAttribute("x", (X(wm) + X(wp)) / 2); bl.setAttribute("opacity", show ? 1 : 0); }); }
+
+const still = matchMedia("(prefers-reduced-motion: reduce)").matches, SPEED = 2.2, t0 = performance.now();
+function frame(now) { const t = still ? 9 : (now - t0) / 1000 * SPEED; draws.forEach(f => f(t)); if (!still) requestAnimationFrame(frame); }
 requestAnimationFrame(frame);
 
 })();
